@@ -232,13 +232,40 @@
       }
     });
 
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (navigator.serviceWorker.controller) {
-        terminer("AnimeNote est prêt hors connexion ✓");
+    const workersImagesEnvoyees = new WeakSet();
+
+    function transmettreImages(worker) {
+      if (!worker || workersImagesEnvoyees.has(worker) || !Array.isArray(window.ANIMES)) return;
+      const urls = [...new Set(window.ANIMES
+        .map((anime) => anime && String(anime.image || "").trim())
+        .filter(Boolean)
+        .map((image) => new URL(image, document.baseURI).href))];
+      workersImagesEnvoyees.add(worker);
+      worker.postMessage({ type: "precharger-images", urls });
+    }
+
+    navigator.serviceWorker.addEventListener("message", ({ data }) => {
+      if (!data) return;
+      if (data.type === "images-progression" && data.total > 0) {
+        afficherPastille(`Images hors ligne : ${data.termines}/${data.total}`);
+      } else if (data.type === "images-terminees") {
+        afficherPastille(data.echecs
+          ? `Images hors ligne : ${data.total - data.echecs}/${data.total} disponibles (${data.echecs} échec(s))`
+          : "Toutes les images sont disponibles hors ligne ✓");
       }
     });
 
-    navigator.serviceWorker.register("./sw.js").catch(() => {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (navigator.serviceWorker.controller) {
+        terminer("AnimeNote est prêt hors connexion ✓");
+        transmettreImages(navigator.serviceWorker.controller);
+      }
+    });
+
+    navigator.serviceWorker.register("./sw.js").then(async (inscription) => {
+      const actif = navigator.serviceWorker.controller || (await navigator.serviceWorker.ready).active || inscription.active;
+      transmettreImages(actif);
+    }).catch(() => {
       terminer("Le mode hors connexion n’a pas pu être activé.");
     });
   };
