@@ -224,7 +224,7 @@
         clearTimeout(minuterie);
         barre.max = data.total;
         barre.value = data.termines;
-        message.textContent = `Préparation hors connexion : ${data.termines}/${data.total} fichiers`;
+        message.textContent = "Préparation des fichiers du site hors connexion…";
         barre.hidden = false;
         etat.hidden = false;
       } else if (data.type === "cache-erreur") {
@@ -232,16 +232,14 @@
       }
     });
 
-    const workersImagesEnvoyees = new WeakSet();
-
+    // ANIMES est un const global lexical dans animes.js : il faut le lire directement,
+    // car il n’est pas exposé comme window.ANIMES.
+    const urlsImages = [...new Set(ANIMES
+      .map((anime) => anime && String(anime.image || "").trim())
+      .filter(Boolean))];
     function transmettreImages(worker) {
-      if (!worker || workersImagesEnvoyees.has(worker) || !Array.isArray(window.ANIMES)) return;
-      const urls = [...new Set(window.ANIMES
-        .map((anime) => anime && String(anime.image || "").trim())
-        .filter(Boolean)
-        .map((image) => new URL(image, document.baseURI).href))];
-      workersImagesEnvoyees.add(worker);
-      worker.postMessage({ type: "precharger-images", urls });
+      if (!worker || !urlsImages.length) return;
+      worker.postMessage({ type: "precharger-images", urls: urlsImages });
     }
 
     navigator.serviceWorker.addEventListener("message", ({ data }) => {
@@ -249,9 +247,10 @@
       if (data.type === "images-progression" && data.total > 0) {
         afficherPastille(`Images hors ligne : ${data.termines}/${data.total}`);
       } else if (data.type === "images-terminees") {
-        afficherPastille(data.echecs
-          ? `Images hors ligne : ${data.total - data.echecs}/${data.total} disponibles (${data.echecs} échec(s))`
-          : "Toutes les images sont disponibles hors ligne ✓");
+        const total = Number(data.total) || 0;
+        const echecs = Number(data.echecs) || 0;
+        const disponibles = Math.max(0, total - echecs);
+        afficherPastille(`${disponibles}/${total} images disponibles hors connexion${echecs ? ` — ${echecs} introuvables` : ""}`);
       }
     });
 
@@ -262,12 +261,17 @@
       }
     });
 
-    navigator.serviceWorker.register("./sw.js").then(async (inscription) => {
-      const actif = navigator.serviceWorker.controller || (await navigator.serviceWorker.ready).active || inscription.active;
-      transmettreImages(actif);
-    }).catch(() => {
-      terminer("Le mode hors connexion n’a pas pu être activé.");
-    });
+    (async () => {
+      try {
+        const inscription = await navigator.serviceWorker.register("./sw.js");
+        // ready attend une inscription active; le contrôleur peut encore être absent
+        // à la première visite, auquel cas on poste au worker actif de l’inscription.
+        const prete = await navigator.serviceWorker.ready;
+        transmettreImages(navigator.serviceWorker.controller || prete.active || inscription.active);
+      } catch {
+        terminer("Le mode hors connexion n’a pas pu être activé.");
+      }
+    })();
   };
   
   const pastilleHorsLigne = document.getElementById("pastille-hors-ligne");

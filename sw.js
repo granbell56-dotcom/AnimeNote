@@ -1,4 +1,4 @@
-const CACHE = "animenote-v4";
+const CACHE = "animenote-v5";
 const CACHE_IMAGES = "animenote-images-v1";
 const PREFIXE_CACHE = "animenote-";
 
@@ -12,6 +12,8 @@ const FICHIERS = [
 
 const urlAccueil = new URL("./index.html", self.registration.scope).href;
 let telechargementImages = null;
+let signatureImagesTerminee = null;
+let resultatImagesTermine = null;
 
 function envoyerAuxPages(message) {
   return self.clients.matchAll({ type: "window", includeUncontrolled: true })
@@ -21,6 +23,12 @@ function envoyerAuxPages(message) {
 // Télécharge par petits groupes et laisse une image en erreur sans interrompre le lot.
 async function precacherImages(urls) {
   const uniques = [...new Set(urls.map((url) => new URL(url, self.registration.scope).href))];
+  const signature = JSON.stringify(uniques);
+  if (signature === signatureImagesTerminee && resultatImagesTermine) {
+    await envoyerAuxPages(resultatImagesTermine);
+    return;
+  }
+  signatureImagesTerminee = signature;
   const cache = await caches.open(CACHE_IMAGES);
   let termines = 0;
   let echecs = 0;
@@ -43,7 +51,7 @@ async function precacherImages(urls) {
         }
       } catch (erreur) {
         echecs++;
-        console.warn("Image non mise en cache :", url, erreur);
+        console.warn("Image introuvable ou non mise en cache :", url, erreur);
       } finally {
         termines++;
         await envoyerAuxPages({ type: "images-progression", termines, total: uniques.length, echecs });
@@ -51,12 +59,13 @@ async function precacherImages(urls) {
     }));
   }
 
-  await envoyerAuxPages({
+  resultatImagesTermine = {
     type: "images-terminees",
     termines,
     total: uniques.length,
     echecs,
-  });
+  };
+  await envoyerAuxPages(resultatImagesTermine);
 }
 
 // 1. Enregistre les fichiers et informe la page de l’avancement.
@@ -122,6 +131,8 @@ self.addEventListener("message", (event) => {
       telechargementImages = precacherImages(event.data.urls)
         .catch((erreur) => {
           console.error("Échec du téléchargement des images :", erreur);
+          signatureImagesTerminee = null;
+          resultatImagesTermine = null;
           envoyerAuxPages({ type: "images-terminees", termines: 0, total: event.data.urls.length, echecs: event.data.urls.length });
         })
         .finally(() => { telechargementImages = null; });
