@@ -239,7 +239,16 @@
     navigator.serviceWorker.register("./sw.js").catch(() => {
       terminer("Le mode hors connexion n’a pas pu être activé.");
     });
+  };
+  
+  function actualiserPastille() {
+    document.getElementById("pastille-hors-ligne").textContent =
+    navigator.onLine ? "" : "Hors connexion actif";
   }
+  
+  window.addEventListener("online", actualiserPastille);
+  window.addEventListener("offline", actualiserPastille);
+  actualiserPastille();
 </script>
 
 </body>

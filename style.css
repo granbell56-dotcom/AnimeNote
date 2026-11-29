@@ -403,3 +403,33 @@ select:focus, .panel input:focus, .panel textarea:focus { outline: none; border-
 #cache-barre[hidden] {
   display: none;
 }
+
+#pastille-hors-ligne {
+  position: fixed;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid #a76aff;
+  border-radius: 999px;
+  background: #21152e;
+  color: #f3eaff;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+#pastille-hors-ligne::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #bc80ff;
+  box-shadow: 0 0 8px #bc80ff;
+}
+
+#pastille-hors-ligne:empty {
+  display: none;
+}
