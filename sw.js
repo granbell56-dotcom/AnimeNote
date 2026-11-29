@@ -1,4 +1,4 @@
-const CACHE = "animenote-v2";
+const CACHE = "animenote-v3";
 const PREFIXE_CACHE = "animenote-";
 
 const FICHIERS = [

@@ -194,6 +194,8 @@
   <script src="animes.js"></script>
   <script src="app.js"></script>
 
+  <div id="pastille-hors-ligne" class="toast-connexion" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
   <!-- Mode hors connexion : progression envoyée par sw.js -->
   <div id="cache-etat" hidden>
   <span id="cache-message" role="status"></span>
@@ -241,15 +243,25 @@
     });
   };
   
-  function actualiserPastille() {
-    document.getElementById("pastille-hors-ligne").textContent =
-    navigator.onLine ? "" : "Hors connexion actif";
+  const pastilleHorsLigne = document.getElementById("pastille-hors-ligne");
+  let minuteriePastille;
+
+  function afficherPastille(texte) {
+    clearTimeout(minuteriePastille);
+    pastilleHorsLigne.textContent = texte;
+    pastilleHorsLigne.hidden = false;
+    pastilleHorsLigne.classList.add("visible");
+    minuteriePastille = setTimeout(() => {
+      pastilleHorsLigne.classList.remove("visible");
+      pastilleHorsLigne.hidden = true;
+    }, 4000);
   }
-  
-  window.addEventListener("online", actualiserPastille);
-  window.addEventListener("offline", actualiserPastille);
-  actualiserPastille();
+
+  window.addEventListener("offline", () => afficherPastille("Mode hors connexion actif"));
+  window.addEventListener("online", () => afficherPastille("Connecté à Internet"));
+  if (!navigator.onLine) afficherPastille("Mode hors connexion actif");
 </script>
 
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
