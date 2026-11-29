@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -104,7 +105,7 @@
 
   <main id="note" class="wrap note" hidden>
     <h1>Les notes des animés</h1>
-  
+
     <div class="grille-notes">
       <article class="panel carte-note">
         <span class="tag">Mise à jour</span>
@@ -175,10 +176,8 @@
         <p class="mut">Après une première visite avec Internet, le site sera disponible hors connexion grâce au cache de votre navigateur.</p>
         <p class="mut"><b>29/11/2026</b></p>
       </article>
-
     </div>
   </main>
-
 
   <div class="modal" id="modal">
     <div class="modal-box" id="modalBox" role="dialog" aria-modal="true" aria-label="Détails de l'animé"></div>
@@ -194,5 +193,54 @@
   <!-- animes.js expose ANIMES -->
   <script src="animes.js"></script>
   <script src="app.js"></script>
+
+  <!-- Mode hors connexion : progression envoyée par sw.js -->
+  <div id="cache-etat" hidden>
+  <span id="cache-message" role="status"></span>
+  <progress id="cache-barre" aria-label="Préparation hors connexion"></progress>
+</div>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    const etat = document.getElementById("cache-etat");
+    const message = document.getElementById("cache-message");
+    const barre = document.getElementById("cache-barre");
+    let minuterie;
+
+    function terminer(texte) {
+      clearTimeout(minuterie);
+      barre.hidden = true;
+      message.textContent = texte;
+      etat.hidden = false;
+      minuterie = setTimeout(() => { etat.hidden = true; }, 4000);
+    }
+
+    navigator.serviceWorker.addEventListener("message", ({ data }) => {
+      if (!data) return;
+
+      if (data.type === "cache-progression" && data.total > 0) {
+        clearTimeout(minuterie);
+        barre.max = data.total;
+        barre.value = data.termines;
+        message.textContent = `Préparation hors connexion : ${data.termines}/${data.total} fichiers`;
+        barre.hidden = false;
+        etat.hidden = false;
+      } else if (data.type === "cache-erreur") {
+        terminer("Le téléchargement des fichiers a échoué.");
+      }
+    });
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (navigator.serviceWorker.controller) {
+        terminer("AnimeNote est prêt hors connexion ✓");
+      }
+    });
+
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      terminer("Le mode hors connexion n’a pas pu être activé.");
+    });
+  }
+</script>
+
 </body>
 </html>

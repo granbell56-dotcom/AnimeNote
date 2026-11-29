@@ -377,3 +377,29 @@ select:focus, .panel input:focus, .panel textarea:focus { outline: none; border-
   max-width: none;
   margin-bottom: 0;
 }
+
+#cache-etat {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: #17121c;
+  color: #fff;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+#cache-barre {
+  display: block;
+  width: min(100%, 32rem);
+  height: 6px;
+  margin: 5px auto 0;
+  accent-color: #b785ff;
+}
+
+#cache-etat[hidden],
+#cache-barre[hidden] {
+  display: none;
+}
