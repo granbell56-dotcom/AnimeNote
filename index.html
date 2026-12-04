@@ -78,6 +78,13 @@
       <div class="grid" id="grid"></div>
       <p class="empty" id="empty" hidden>Oups… Cet animé s’est téléporté dans un autre univers !</p>
     </section>
+
+    <section class="wrap block ost-block" id="ost" aria-labelledby="ostTitle">
+      <div class="head">
+        <div><span class="eyebrow">AMBIANCE SONORE</span><h2 id="ostTitle">OST à écouter</h2></div>
+      </div>
+      <div class="ost-list" id="ostList"></div>
+    </section>
   </main>
 
   <!-- L'onglet Aide et son formulaire restent disponibles via #aide. -->
@@ -176,6 +183,13 @@
         <p class="mut">Après une première visite avec Internet, le site sera disponible hors connexion grâce au cache de votre navigateur.</p>
         <p class="mut"><b>29/11/2026</b></p>
       </article>
+
+      <article class="panel carte-note">
+        <span class="tag">OST</span>
+        <h2>OST crée pour AnimeNote</h2>
+        <p class="mut">Des OST ont été créés pour accompagner les animés du site.</p>
+        <p class="mut"><b>4/12/2026</b></p>
+      </article>
     </div>
   </main>
 
@@ -190,9 +204,34 @@
     <p>Hébergement : GitHub Pages · © 2026 — Tous droits réservés</p>
   </footer>
 
-  <!-- animes.js expose ANIMES -->
+  <!-- animes.js expose ANIMES; OST.js expose OST_ pour les lecteurs ci-dessous. -->
   <script src="animes.js"></script>
+  <script src="OST.js"></script>
   <script src="app.js"></script>
+  <script>
+    const listeOST = document.getElementById("ostList");
+    (Array.isArray(OST_) ? OST_ : []).forEach((piste) => {
+      const carte = document.createElement("article");
+      carte.className = "panel ost-track";
+      const titre = document.createElement("h3");
+      titre.textContent = piste.name_ost || "Piste sans titre";
+      const lecteur = document.createElement("audio");
+      lecteur.controls = true;
+      lecteur.preload = "none";
+      const source = document.createElement("source");
+      source.src = piste.OST_MP3 || "";
+      source.type = "audio/mpeg";
+      lecteur.append(source);
+      const statut = document.createElement("p");
+      statut.className = "mut ost-status";
+      statut.textContent = "Fichier audio : " + (piste.OST_MP3 || "non indiqué");
+      lecteur.addEventListener("error", () => {
+        statut.textContent = "Fichier audio indisponible : " + (piste.OST_MP3 || "non indiqué");
+      });
+      carte.append(titre, lecteur, statut);
+      listeOST.append(carte);
+    });
+  </script>
 
   <div id="pastille-hors-ligne" class="toast-connexion" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
@@ -292,7 +331,5 @@
   window.addEventListener("online", () => afficherPastille("Connecté à Internet"));
   if (!navigator.onLine) afficherPastille("Mode hors connexion actif");
 </script>
-
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

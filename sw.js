@@ -1,4 +1,4 @@
-const CACHE = "animenote-v5";
+const CACHE = "animenote-v6";
 const CACHE_IMAGES = "animenote-images-v1";
 const PREFIXE_CACHE = "animenote-";
 
@@ -7,6 +7,7 @@ const FICHIERS = [
   "./index.html",
   "./app.js",
   "./animes.js",
+  "./OST.js",
   "./style.css",
 ];
 
