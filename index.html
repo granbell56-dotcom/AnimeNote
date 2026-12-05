@@ -202,6 +202,9 @@
   <script src="OST.js"></script>
   <script src="app.js"></script>
 
+  <!-- État réseau et mode hors connexion -->
+  <div id="pastille-hors-ligne" role="status" aria-live="polite"></div>
+
   <!-- Mode hors connexion : progression envoyée par sw.js -->
   <div id="cache-etat" hidden>
   <span id="cache-message" role="status"></span>
@@ -213,7 +216,18 @@
     const etat = document.getElementById("cache-etat");
     const message = document.getElementById("cache-message");
     const barre = document.getElementById("cache-barre");
+    const CLE_IMAGES = "animenote-images-prefetched-v1";
+    const CLE_RECHARGEMENT = "animenote-sw-reload-v1";
     let minuterie;
+    let rechargementEffectue = false;
+    let controleAuDemarrage = Boolean(navigator.serviceWorker.controller);
+    let dernierControle = 0;
+
+    // Après une mise à jour avec contrôleur préexistant, recharge une seule fois.
+    // Le premier contrôle (installation initiale) ne provoque pas de rechargement.
+    const rechargementPrecedent = Number(sessionStorage.getItem(CLE_RECHARGEMENT) || 0);
+    const rechargementRecemmentEffectue = Date.now() - rechargementPrecedent < 5000;
+    if (!rechargementRecemmentEffectue) sessionStorage.removeItem(CLE_RECHARGEMENT);
 
     function terminer(texte) {
       clearTimeout(minuterie);
@@ -225,7 +239,6 @@
 
     navigator.serviceWorker.addEventListener("message", ({ data }) => {
       if (!data) return;
-
       if (data.type === "cache-progression" && data.total > 0) {
         clearTimeout(minuterie);
         barre.max = data.total;
@@ -233,46 +246,93 @@
         message.textContent = `Préparation hors connexion : ${data.termines}/${data.total} fichiers`;
         barre.hidden = false;
         etat.hidden = false;
+      } else if (data.type === "cache-bilan") {
+        const texte = data.echecs
+          ? `Mise en cache terminée : ${data.termines - data.echecs}/${data.total} fichiers préparés, ${data.echecs} indisponible(s).`
+          : "AnimeNote est prêt hors connexion ✓";
+        terminer(texte);
+      } else if (data.type === "images-progression" && data.total > 0) {
+        clearTimeout(minuterie);
+        barre.max = data.total;
+        barre.value = data.termines;
+        message.textContent = `Préparation des images hors connexion : ${data.termines}/${data.total}`;
+        barre.hidden = false;
+        etat.hidden = false;
+      } else if (data.type === "images-terminees") {
+        if (!data.echecs) {
+          try { localStorage.setItem(CLE_IMAGES, signatureImages); } catch {}
+        }
+        const telechargees = Math.max(0, data.termines - data.echecs);
+        terminer(`Images hors connexion : ${telechargees} téléchargées ou déjà en cache, ${data.echecs} introuvable(s).`);
       } else if (data.type === "cache-erreur") {
         terminer("Le téléchargement des fichiers a échoué.");
       }
     });
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (navigator.serviceWorker.controller) {
+      const controle = navigator.serviceWorker.controller;
+      if (controle && controleAuDemarrage && !rechargementRecemmentEffectue && !rechargementEffectue) {
+        rechargementEffectue = true;
+        sessionStorage.setItem(CLE_RECHARGEMENT, String(Date.now()));
+        location.reload();
+      } else if (controle && !controleAuDemarrage) {
+        controleAuDemarrage = true;
         terminer("AnimeNote est prêt hors connexion ✓");
       }
     });
 
     const urlsImages = [...new Set([
-      ...ANIMES.map((anime) => anime && String(anime.image || "").trim()),
-      ...OST_.map((piste) => piste && String(piste.image || "").trim()),
+      ...(Array.isArray(ANIMES) ? ANIMES : []).map((anime) => anime && String(anime.image || "").trim()),
+      ...(Array.isArray(OST_) ? OST_ : []).map((piste) => piste && String(piste.image || "").trim()),
     ].filter(Boolean))];
-    const transmettreImages = (worker) => {
-      if (worker && urlsImages.length) worker.postMessage({ type: "precharger-images", urls: urlsImages });
-    };
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      transmettreImages(navigator.serviceWorker.controller);
-    });
+    const signatureImages = urlsImages.slice().sort().join("|");
+    let prechargementDemande = false;
+    function transmettreImages(worker) {
+      if (!worker || !urlsImages.length || prechargementDemande) return;
+      let dejaTermine = false;
+      try { dejaTermine = localStorage.getItem(CLE_IMAGES) === signatureImages; } catch {}
+      if (dejaTermine) return;
+      prechargementDemande = true;
+      worker.postMessage({ type: "precharger-images", urls: urlsImages });
+    }
+
+    async function verifierMiseAJour(inscription, forcer = false) {
+      if (!inscription || !navigator.onLine) return;
+      const maintenant = Date.now();
+      if (!forcer && maintenant - dernierControle < 60000) return;
+      dernierControle = maintenant;
+      try { await inscription.update(); } catch {}
+    }
+
     (async () => {
       try {
-        const inscription = await navigator.serviceWorker.register("./sw.js");
-        const prete = await navigator.serviceWorker.ready;
-        transmettreImages(navigator.serviceWorker.controller || prete.active || inscription.active);
+        const inscription = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+        await navigator.serviceWorker.ready;
+        await verifierMiseAJour(inscription, true);
+        transmettreImages(navigator.serviceWorker.controller || inscription.active);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") verifierMiseAJour(inscription);
+        });
+        window.addEventListener("online", () => {
+          actualiserPastille();
+          verifierMiseAJour(inscription);
+        });
       } catch {
         terminer("Le mode hors connexion n’a pas pu être activé.");
       }
     })();
-  };
-  
+  }
+
   function actualiserPastille() {
     document.getElementById("pastille-hors-ligne").textContent =
-    navigator.onLine ? "" : "Hors connexion actif";
+      navigator.onLine ? "En ligne" : "Hors connexion actif";
   }
-  
+
   window.addEventListener("online", actualiserPastille);
   window.addEventListener("offline", actualiserPastille);
   actualiserPastille();
 </script>
 
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>
