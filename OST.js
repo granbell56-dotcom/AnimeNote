@@ -3,7 +3,7 @@
 const OST_ = [
   {
     name_ost: 'IRIS OUT · Kenshi Yonezu ( Chainsaw Man: Reze Arc Piano Collection )',
-    OST_MP3: 'IRIS-OUT.mp3',
+    OST_MP3: 'IRIS_OUT.mp3',
     image: 'rezearc.png',
   },
 
