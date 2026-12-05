@@ -2,12 +2,14 @@
 
 const OST_ = [
   {
-    name_ost: 'OST - Gentle exploration',
-    OST_MP3: 'OST_iles.mp3',
+    name_ost: 'IRIS OUT · Kenshi Yonezu ( Chainsaw Man: Reze Arc Piano Collection )',
+    OST_MP3: 'IRIS-OUT.mp3',
+    image: 'rezearc.png',
   },
 
   {
-    name_ost: 'OST - Fine sand',
-    OST_MP3: 'OST_egyptienne.mp3',
+    name_ost: 'In The Pool · The Dreamer Piano ( Chainsaw Man: Reze Arc Piano Collection )',
+    OST_MP3: 'in-the-pool.mp3',
+    image: 'rezearc.png',
   }
 ];

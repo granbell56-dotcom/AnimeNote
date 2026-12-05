@@ -183,13 +183,6 @@
         <p class="mut">Après une première visite avec Internet, le site sera disponible hors connexion grâce au cache de votre navigateur.</p>
         <p class="mut"><b>29/11/2026</b></p>
       </article>
-
-      <article class="panel carte-note">
-        <span class="tag">OST</span>
-        <h2>OST crée pour AnimeNote</h2>
-        <p class="mut">Des OST ont été créés pour accompagner les animés du site.</p>
-        <p class="mut"><b>4/12/2026</b></p>
-      </article>
     </div>
   </main>
 
@@ -204,36 +197,10 @@
     <p>Hébergement : GitHub Pages · © 2026 — Tous droits réservés</p>
   </footer>
 
-  <!-- animes.js expose ANIMES; OST.js expose OST_ pour les lecteurs ci-dessous. -->
+  <!-- animes.js expose ANIMES; OST.js expose OST_ pour les lecteurs OST. -->
   <script src="animes.js"></script>
   <script src="OST.js"></script>
   <script src="app.js"></script>
-  <script>
-    const listeOST = document.getElementById("ostList");
-    (Array.isArray(OST_) ? OST_ : []).forEach((piste) => {
-      const carte = document.createElement("article");
-      carte.className = "panel ost-track";
-      const titre = document.createElement("h3");
-      titre.textContent = piste.name_ost || "Piste sans titre";
-      const lecteur = document.createElement("audio");
-      lecteur.controls = true;
-      lecteur.preload = "none";
-      const source = document.createElement("source");
-      source.src = piste.OST_MP3 || "";
-      source.type = "audio/mpeg";
-      lecteur.append(source);
-      const statut = document.createElement("p");
-      statut.className = "mut ost-status";
-      statut.textContent = "Fichier audio : " + (piste.OST_MP3 || "non indiqué");
-      lecteur.addEventListener("error", () => {
-        statut.textContent = "Fichier audio indisponible : " + (piste.OST_MP3 || "non indiqué");
-      });
-      carte.append(titre, lecteur, statut);
-      listeOST.append(carte);
-    });
-  </script>
-
-  <div id="pastille-hors-ligne" class="toast-connexion" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
   <!-- Mode hors connexion : progression envoyée par sw.js -->
   <div id="cache-etat" hidden>
@@ -263,7 +230,7 @@
         clearTimeout(minuterie);
         barre.max = data.total;
         barre.value = data.termines;
-        message.textContent = "Préparation des fichiers du site hors connexion…";
+        message.textContent = `Préparation hors connexion : ${data.termines}/${data.total} fichiers`;
         barre.hidden = false;
         etat.hidden = false;
       } else if (data.type === "cache-erreur") {
@@ -271,40 +238,25 @@
       }
     });
 
-    // ANIMES est un const global lexical dans animes.js : il faut le lire directement,
-    // car il n’est pas exposé comme window.ANIMES.
-    const urlsImages = [...new Set(ANIMES
-      .map((anime) => anime && String(anime.image || "").trim())
-      .filter(Boolean))];
-    function transmettreImages(worker) {
-      if (!worker || !urlsImages.length) return;
-      worker.postMessage({ type: "precharger-images", urls: urlsImages });
-    }
-
-    navigator.serviceWorker.addEventListener("message", ({ data }) => {
-      if (!data) return;
-      if (data.type === "images-progression" && data.total > 0) {
-        afficherPastille(`Images hors ligne : ${data.termines}/${data.total}`);
-      } else if (data.type === "images-terminees") {
-        const total = Number(data.total) || 0;
-        const echecs = Number(data.echecs) || 0;
-        const disponibles = Math.max(0, total - echecs);
-        afficherPastille(`${disponibles}/${total} images disponibles hors connexion${echecs ? ` — ${echecs} introuvables` : ""}`);
-      }
-    });
-
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (navigator.serviceWorker.controller) {
         terminer("AnimeNote est prêt hors connexion ✓");
-        transmettreImages(navigator.serviceWorker.controller);
       }
     });
 
+    const urlsImages = [...new Set([
+      ...ANIMES.map((anime) => anime && String(anime.image || "").trim()),
+      ...OST_.map((piste) => piste && String(piste.image || "").trim()),
+    ].filter(Boolean))];
+    const transmettreImages = (worker) => {
+      if (worker && urlsImages.length) worker.postMessage({ type: "precharger-images", urls: urlsImages });
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      transmettreImages(navigator.serviceWorker.controller);
+    });
     (async () => {
       try {
         const inscription = await navigator.serviceWorker.register("./sw.js");
-        // ready attend une inscription active; le contrôleur peut encore être absent
-        // à la première visite, auquel cas on poste au worker actif de l’inscription.
         const prete = await navigator.serviceWorker.ready;
         transmettreImages(navigator.serviceWorker.controller || prete.active || inscription.active);
       } catch {
@@ -313,23 +265,14 @@
     })();
   };
   
-  const pastilleHorsLigne = document.getElementById("pastille-hors-ligne");
-  let minuteriePastille;
-
-  function afficherPastille(texte) {
-    clearTimeout(minuteriePastille);
-    pastilleHorsLigne.textContent = texte;
-    pastilleHorsLigne.hidden = false;
-    pastilleHorsLigne.classList.add("visible");
-    minuteriePastille = setTimeout(() => {
-      pastilleHorsLigne.classList.remove("visible");
-      pastilleHorsLigne.hidden = true;
-    }, 4000);
+  function actualiserPastille() {
+    document.getElementById("pastille-hors-ligne").textContent =
+    navigator.onLine ? "" : "Hors connexion actif";
   }
-
-  window.addEventListener("offline", () => afficherPastille("Mode hors connexion actif"));
-  window.addEventListener("online", () => afficherPastille("Connecté à Internet"));
-  if (!navigator.onLine) afficherPastille("Mode hors connexion actif");
+  
+  window.addEventListener("online", actualiserPastille);
+  window.addEventListener("offline", actualiserPastille);
+  actualiserPastille();
 </script>
-</body>
+
 </html>

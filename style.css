@@ -45,11 +45,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding-left: clamp(16px, 4vw, 54px); padding-right: clamp(16px, 4vw, 54px); }
 .mut { color: var(--mut); font-size: 14px; }
 
-/* ---------- Lecteurs de bandes originales ---------- */
-.ost-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
-.ost-track h3 { margin-bottom: 12px; font-family: var(--display); font-size: 17px; }
+/* ---------- Lecteurs et pochettes des bandes originales ---------- */
+.ost-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.ost-track { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 14px; }
+.ost-cover { position: relative; display: grid; width: clamp(84px, 16vw, 124px); aspect-ratio: 1; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--f), transparent 62%); border-radius: 14px; background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--f), transparent 68%), transparent 60%), linear-gradient(145deg, var(--panel-raised), var(--bg-soft)); box-shadow: inset 0 0 22px rgba(255,43,214,.09); }
+.ost-cover-fallback { color: color-mix(in srgb, var(--f), white 22%); font-size: 40px; line-height: 1; text-shadow: 0 0 18px rgba(255,43,214,.5); }
+.ost-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ost-track-content { flex: 1; min-width: 0; }
+.ost-track h3 { margin-bottom: 10px; font-family: var(--display); font-size: 17px; overflow-wrap: anywhere; }
 .ost-track audio { display: block; width: 100%; }
-.ost-status { margin-top: 8px; overflow-wrap: anywhere; }
+.ost-status { margin-top: 7px; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 420px) { .ost-track { gap: 11px; padding: 11px; } .ost-cover { width: 76px; border-radius: 11px; } .ost-track h3 { font-size: 15px; } }
 
 /* ---------- Barre collante et les deux zones de filtre ---------- */
 .top { position: sticky; top: 0; z-index: 50; background: rgba(9,7,11,.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
@@ -386,56 +392,23 @@ select:focus, .panel input:focus, .panel textarea:focus { outline: none; border-
 
 #cache-etat {
   position: fixed;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  left: 12px;
+  bottom: 0;
+  left: 0;
+  right: 0;
   z-index: 9999;
-  width: min(calc(100% - 24px), 34rem);
-  margin-inline: auto;
-  padding: 11px 16px;
-  border: 1px solid color-mix(in srgb, var(--f), transparent 48%);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel), transparent 5%);
-  color: var(--txt);
-  box-shadow: 0 12px 34px rgba(0,0,0,.48), 0 0 22px rgba(255,43,214,.13);
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: #17121c;
+  color: #fff;
   text-align: center;
-  font-family: var(--body);
-  font-size: .9rem;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  font-size: 0.9rem;
 }
 
 #cache-barre {
   display: block;
   width: min(100%, 32rem);
-  height: 7px;
-  margin: 8px auto 0;
-  overflow: hidden;
-  appearance: none;
-  -webkit-appearance: none;
-  border: 1px solid color-mix(in srgb, var(--f), transparent 58%);
-  border-radius: 999px;
-  background: var(--panel-raised);
-  color: var(--f);
-  accent-color: var(--f);
-}
-
-#cache-barre::-webkit-progress-bar {
-  border-radius: 999px;
-  background: var(--panel-raised);
-}
-
-#cache-barre::-webkit-progress-value {
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--f-deep), var(--f));
-  box-shadow: 0 0 12px rgba(255,43,214,.55);
-  transition: width .25s ease;
-}
-
-#cache-barre::-moz-progress-bar {
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--f-deep), var(--f));
-  box-shadow: 0 0 12px rgba(255,43,214,.55);
+  height: 6px;
+  margin: 5px auto 0;
+  accent-color: #b785ff;
 }
 
 #cache-etat[hidden],
@@ -445,56 +418,30 @@ select:focus, .panel input:focus, .panel textarea:focus { outline: none; border-
 
 #pastille-hors-ligne {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right, 0px));
+  right: 12px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  z-index: 10000;
+  z-index: 9999;
   display: flex;
-  width: fit-content;
-  max-width: min(34rem, calc(100% - 24px));
   align-items: center;
-  justify-content: center;
-  gap: 9px;
-  margin-inline: auto;
-  padding: 9px 16px;
-  border: 1px solid color-mix(in srgb, var(--f), transparent 35%);
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid #a76aff;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--panel), transparent 4%);
-  color: var(--txt);
-  font: 700 13px/1.4 var(--body);
-  text-align: center;
-  box-shadow: 0 10px 30px rgba(0,0,0,.46), 0 0 20px rgba(255,43,214,.18);
+  background: #21152e;
+  color: #f3eaff;
+  font: 500 13px/1.4 system-ui, sans-serif;
   pointer-events: none;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
-
-#pastille-hors-ligne[hidden] { display: none; }
 
 #pastille-hors-ligne::before {
   content: "";
   width: 8px;
   height: 8px;
-  flex: none;
   border-radius: 50%;
-  background: var(--f);
-  box-shadow: 0 0 10px var(--f);
+  background: #bc80ff;
+  box-shadow: 0 0 8px #bc80ff;
 }
 
-#pastille-hors-ligne.visible {
-  animation: toast-entree .22s ease-out both;
-}
-
-@keyframes toast-entree {
-  from { transform: translateY(8px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-@media (max-width: 480px) {
-  #cache-etat { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 10px; width: auto; }
-  #pastille-hors-ligne { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 24px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #pastille-hors-ligne.visible { animation: none; }
+#pastille-hors-ligne:empty {
+  display: none;
 }

@@ -44,6 +44,7 @@
   const norm = (texte) => String(texte || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const cfg = typeof SITE !== "undefined" && SITE ? SITE : {};
   const brut = typeof ANIMES !== "undefined" && Array.isArray(ANIMES) ? ANIMES : [];
+  const pistesOST = typeof OST_ !== "undefined" && Array.isArray(OST_) ? OST_ : [];
 
   /*
    * On copie uniquement les champs attendus et on met des valeurs de repli :
@@ -78,6 +79,46 @@
     titreGrille: $("#gridTitle"), compteur: $("#count"), vide: $("#empty"),
     modal: $("#modal"), modalBox: $("#modalBox"),
   };
+
+  /* ===== Cartes des bandes originales ===== */
+  function rendreOST() {
+    const zone = $("#ostList");
+    if (!zone) return;
+    const cartes = pistesOST.map((piste) => {
+      const carte = el("article", "panel ost-track");
+      const pochette = el("div", "ost-cover");
+      pochette.setAttribute("aria-hidden", "true");
+      pochette.append(el("span", "ost-cover-fallback", "♫"));
+      const urlImage = String(piste.image || "").trim();
+      if (urlImage) {
+        const image = new Image();
+        image.alt = "Pochette de " + String(piste.name_ost || "la piste");
+        image.loading = "lazy";
+        image.onerror = () => { image.remove(); pochette.classList.remove("has-image"); };
+        image.onload = () => pochette.classList.add("has-image");
+        image.src = urlImage;
+        pochette.append(image);
+      }
+      const contenu = el("div", "ost-track-content");
+      contenu.append(el("h3", "", piste.name_ost || "Piste sans titre"));
+      const lecteur = el("audio", "", "");
+      lecteur.controls = true;
+      lecteur.preload = "none";
+      const source = el("source");
+      source.src = String(piste.OST_MP3 || "");
+      source.type = "audio/mpeg";
+      lecteur.append(source);
+      const statut = el("p", "mut ost-status", "Fichier audio : " + (piste.OST_MP3 || "non indiqué"));
+      lecteur.addEventListener("error", () => {
+        statut.textContent = "Fichier audio indisponible : " + (piste.OST_MP3 || "non indiqué");
+      });
+      contenu.append(lecteur, statut);
+      carte.append(pochette, contenu);
+      return carte;
+    });
+    zone.replaceChildren(...cartes);
+  }
+  rendreOST();
 
   /* ===== Apparition douce des cartes pendant le défilement ===== */
   const observateur = "IntersectionObserver" in window
