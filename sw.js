@@ -1,4 +1,4 @@
-const CACHE = "animenote-v8";
+const CACHE = "animenote-v10";
 const CACHE_IMAGES = "animenote-images-v1";
 const PREFIXE_CACHE = "animenote-";
 const DELAI_RESEAU_MS = 3000;
@@ -11,6 +11,9 @@ const FICHIERS = [
   "./animes.js",
   "./style.css",
   "./OST.js",
+  "./op.js",
+  "./opening.js",
+  "./opening.css",
   "./sw.js",
 ];
 
@@ -128,7 +131,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(requete.url);
   // Les requêtes Range des lecteurs audio restent gérées directement par le navigateur/serveur.
-  if (requete.headers.has("range") || requete.destination === "audio" || /\.mp3(?:$|[?#])/i.test(url.href)) return;
+  if (requete.headers.has("range") || requete.destination === "audio" || requete.destination === "video" || /\.(?:mp3|mp4|m4v|webm|ogg)(?:$|[?#])/i.test(url.href)) return;
 
   if (estImage(requete, url)) {
     event.respondWith((async () => {

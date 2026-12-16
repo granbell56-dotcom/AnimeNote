@@ -10,6 +10,7 @@
   <meta name="description" content="AnimeNote : découvrez, filtrez et notez vos animés préférés.">
   <title>AnimeNote — Notes et listes d'animés</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="opening.css">
 </head>
 <body>
   <!--
@@ -26,6 +27,7 @@
         <a href="#accueil" data-nav="home">Accueil</a>
         <a href="#aide" data-nav="aide">Aide</a>
         <a href="#note" data-nav="note">Note</a>
+        <a href="#opening" data-nav="opening">Opening</a>
       </nav>
       <label class="search-wrap" for="q"><span aria-hidden="true">⌕</span>
         <input id="q" class="search" type="search" placeholder="Rechercher un animé…" aria-label="Rechercher un animé">
@@ -85,6 +87,15 @@
       </div>
       <div class="ost-list" id="ostList"></div>
     </section>
+  </main>
+
+  <main id="opening" class="wrap opening-page" hidden>
+    <section class="opening-heading" aria-labelledby="openingTitle">
+      <span class="eyebrow">GÉNÉRIQUES D’ANIMÉS</span>
+      <h1 id="openingTitle">Openings</h1>
+      <p class="mut">Retrouve les génériques d’ouverture, classés par animé.</p>
+    </section>
+    <div id="openingList" class="opening-list" aria-live="polite"></div>
   </main>
 
   <!-- L'onglet Aide et son formulaire restent disponibles via #aide. -->
@@ -208,7 +219,9 @@
   <!-- animes.js expose ANIMES; OST.js expose OST_ pour les lecteurs OST. -->
   <script src="animes.js"></script>
   <script src="OST.js"></script>
+  <script src="op.js"></script>
   <script src="app.js"></script>
+  <script src="opening.js"></script>
 
   <!-- État réseau et mode hors connexion -->
   <div id="pastille-hors-ligne" role="status" aria-live="polite"></div>
@@ -340,5 +353,6 @@
   window.addEventListener("offline", actualiserPastille);
   actualiserPastille();
 </script>
+
 </body>
 </html>

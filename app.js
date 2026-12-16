@@ -413,11 +413,14 @@
   function router() {
    const page = location.hash === "#aide" ? "aide"
       : location.hash === "#note" ? "note"
+      : location.hash === "#opening" ? "opening"
       : "home";
 
     champs.home.hidden = page !== "home";
     champs.aide.hidden = page !== "aide";
-   champs.note.hidden = page !== "note";
+    champs.note.hidden = page !== "note";
+    const ouverture = $("#opening");
+    if (ouverture) ouverture.hidden = page !== "opening";
     champs.filtres.hidden = page !== "home";
 
     document.querySelectorAll(".main-nav a").forEach((lien) => {
