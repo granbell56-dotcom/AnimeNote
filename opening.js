@@ -73,8 +73,8 @@
   const boutonBoucle = racine.querySelector('[data-action="loop"]');
   const boutonAuto = racine.querySelector('[data-action="autonext"]');
   let position = 0, minuteurIdle = 0, focusAvant = null, enDrag = false, finAtteinte = false;
-  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false, erreursAmbiance = 0;
-  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 32; toileAmbiante.height = 18;
+  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false;
+  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 48; toileAmbiante.height = 27;
   let contexteAmbiant = null;
   try { contexteAmbiant = toileAmbiante.getContext("2d", { willReadFrequently: true }); } catch {}
   let boucleActive = false, autoSuivant = false;
@@ -89,68 +89,80 @@
     boutonAuto.title = `Lecture auto : ${autoSuivant ? "activée" : "désactivée"}`;
   }
   majOptions();
+  const bordsAmbiants = ["top", "right", "bottom", "left"];
+  const zonesParBord = 5;
+  const couleurParDefaut = [255, 43, 214];
+  const couleursActuelles = Object.fromEntries(bordsAmbiants.map((bord) => [bord, Array.from({ length: zonesParBord }, () => [...couleurParDefaut])]));
+  function rgbDepuisCSS(couleur) {
+    const hex = couleur.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      let valeur = hex[1];
+      if (valeur.length === 3) valeur = [...valeur].map((c) => c + c).join("");
+      return [0, 2, 4].map((i) => parseInt(valeur.slice(i, i + 2), 16));
+    }
+    const rgb = couleur.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    return rgb ? [1, 2, 3].map((i) => Math.max(0, Math.min(255, Number(rgb[i])))) : [...couleurParDefaut];
+  }
   function couleurTheme() {
     let couleur = "rgb(255, 43, 214)";
     try { couleur = getComputedStyle(document.documentElement).getPropertyValue("--f").trim() || couleur; } catch {}
-    ["--glow-top", "--glow-right", "--glow-bottom", "--glow-left"].forEach((nom) => racine.style.setProperty(nom, couleur));
+    const rgbTheme = rgbDepuisCSS(couleur);
+    bordsAmbiants.forEach((bord) => {
+      couleursActuelles[bord] = Array.from({ length: zonesParBord }, () => [...rgbTheme]);
+      for (let zone = 0; zone < zonesParBord; zone++) racine.style.setProperty(`--glow-${bord}-${zone + 1}`, couleur);
+      racine.style.setProperty(`--glow-${bord}`, couleur);
+    });
   }
   function arreterAmbiance() { if (echantillonnageRAF) cancelAnimationFrame(echantillonnageRAF); echantillonnageRAF = 0; }
-  function zoneMoyenne(image, x0, y0, x1, y1) {
-    const gauche = Math.max(0, Math.floor(x0)), haut = Math.max(0, Math.floor(y0));
-    const droite = Math.min(image.width, Math.ceil(x1)), bas = Math.min(image.height, Math.ceil(y1));
+  function moyenneZone(image, xDebut, xFin, yDebut, yFin) {
     let r = 0, g = 0, b = 0, nombre = 0;
-    for (let y = haut; y < bas; y++) {
-      for (let x = gauche; x < droite; x++) {
-        const i = (y * image.width + x) * 4;
-        r += image.data[i]; g += image.data[i + 1]; b += image.data[i + 2]; nombre++;
-      }
+    for (let y = yDebut; y < yFin; y++) for (let x = xDebut; x < xFin; x++) {
+      const i = (y * image.width + x) * 4;
+      r += image.data[i]; g += image.data[i + 1]; b += image.data[i + 2]; nombre++;
     }
-    if (!nombre) return "rgb(140, 140, 140)";
-    r /= nombre; g /= nombre; b /= nombre;
-    const maximum = Math.max(r, g, b);
-    if (maximum < 140) {
-      const facteur = maximum === 0 ? 0 : 140 / maximum;
-      r = maximum === 0 ? 140 : r * facteur;
-      g = maximum === 0 ? 140 : g * facteur;
-      b = maximum === 0 ? 140 : b * facteur;
-    }
-    return `rgb(${Math.min(255, Math.round(r))}, ${Math.min(255, Math.round(g))}, ${Math.min(255, Math.round(b))})`;
+    return nombre ? [r / nombre, g / nombre, b / nombre] : [...couleurParDefaut];
   }
+  function zonesBord(image, bord) {
+    const w = image.width, h = image.height, epaisseur = 3;
+    return Array.from({ length: zonesParBord }, (_, index) => {
+      if (bord === "top" || bord === "bottom") {
+        const x0 = Math.floor(index * w / zonesParBord), x1 = Math.floor((index + 1) * w / zonesParBord);
+        return moyenneZone(image, x0, x1, bord === "top" ? 0 : h - epaisseur, bord === "top" ? epaisseur : h);
+      }
+      const y0 = Math.floor(index * h / zonesParBord), y1 = Math.floor((index + 1) * h / zonesParBord);
+      return moyenneZone(image, bord === "left" ? 0 : w - epaisseur, bord === "left" ? epaisseur : w, y0, y1);
+    });
+  }
+  function couleurCSS(rgb) { return `rgb(${rgb.map((c) => Math.round(c)).join(", ")})`; }
   function echantillonnerAmbiance(now) {
     echantillonnageRAF = 0;
     if (racine.hidden || document.hidden || video.paused || echantillonnageBloque) return;
-    const intervalle = mouvementReduit() ? 600 : 115;
-    if (now - dernierEchantillon >= intervalle) {
+    if (now - dernierEchantillon >= 42) {
       dernierEchantillon = now;
-      if (video.readyState < 2 || !video.videoWidth) {
-        echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
-        return;
-      }
       try {
-        if (!contexteAmbiant) throw new Error("Contexte de capture vidéo indisponible");
+        if (!contexteAmbiant || !video.videoWidth || !video.videoHeight) throw new Error("Image vidéo indisponible");
         contexteAmbiant.drawImage(video, 0, 0, toileAmbiante.width, toileAmbiante.height);
         const image = contexteAmbiant.getImageData(0, 0, toileAmbiante.width, toileAmbiante.height);
-        const w = image.width, h = image.height;
-        racine.style.setProperty("--glow-top", zoneMoyenne(image, 0, 0, w, h * 0.3));
-        racine.style.setProperty("--glow-right", zoneMoyenne(image, w * 0.7, 0, w, h));
-        racine.style.setProperty("--glow-bottom", zoneMoyenne(image, 0, h * 0.7, w, h));
-        racine.style.setProperty("--glow-left", zoneMoyenne(image, 0, 0, w * 0.3, h));
-        erreursAmbiance = 0;
-      } catch (error) {
-        erreursAmbiance++;
-        if (erreursAmbiance > 20) {
-          console.warn("Échantillonnage de l’ambiance désactivé après plusieurs erreurs.", error);
-          echantillonnageBloque = true;
-          arreterAmbiance();
-          couleurTheme();
-          return;
-        }
+        bordsAmbiants.forEach((bord) => {
+          const cibles = zonesBord(image, bord);
+          cibles.forEach((cible, index) => {
+            const actuelle = couleursActuelles[bord][index];
+            for (let canal = 0; canal < 3; canal++) actuelle[canal] += (cible[canal] - actuelle[canal]) * 0.22;
+            racine.style.setProperty(`--glow-${bord}-${index + 1}`, couleurCSS(actuelle));
+          });
+          const moyenne = couleursActuelles[bord].reduce((somme, rgb) => somme.map((c, i) => c + rgb[i] / zonesParBord), [0, 0, 0]);
+          racine.style.setProperty(`--glow-${bord}`, couleurCSS(moyenne));
+        });
+      } catch {
+        // Les vidéos hébergées sans CORS peuvent rendre le canvas illisible : on restaure le thème.
+        echantillonnageBloque = true; arreterAmbiance(); couleurTheme(); return;
       }
     }
+    // RAF est automatiquement limité au rafraîchissement de l’écran; les pixels sont lus à ~24 fps.
     echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
   }
   function mouvementReduit() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } }
-  function lancerAmbiance() { if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
+  function lancerAmbiance() { if (mouvementReduit()) { arreterAmbiance(); couleurTheme(); return; } if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
   let volumeSauve = 0.8;
   try { const stocke = Number(localStorage.getItem(cleVolume)); if (Number.isFinite(stocke) && stocke >= 0 && stocke <= 1) volumeSauve = stocke; } catch {}
   range.value = String(volumeSauve); video.volume = volumeSauve;
@@ -177,7 +189,7 @@
     const item = liste[position]; racine.querySelector("[data-title]").textContent = item.title || "Opening";
     racine.querySelector("[data-meta]").textContent = `${item.anime} · ${item.number || "Opening"} · ${item.artist || "Artiste non renseigné"}`;
     racine.querySelector(".opening-backdrop").style.backgroundImage = item.cover ? `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` : "none";
-    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; erreursAmbiance = 0; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
+    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
     video.pause(); video.loop = boucleActive; video.src = String(item.video); video.load(); video.volume = Number(range.value); video.muted = video.volume === 0;
     racine.querySelector(".opening-close").focus(); majLecture(); majVolume();
     requestAnimationFrame(() => racine.classList.add("is-open")); jouer(); montrerControles();
@@ -231,6 +243,10 @@
     montrerControles();
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) arreterAmbiance(); else lancerAmbiance(); });
+  try {
+    const mediaMouvementReduit = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mediaMouvementReduit.addEventListener("change", (e) => { if (e.matches) { arreterAmbiance(); couleurTheme(); } else lancerAmbiance(); });
+  } catch {}
   window.addEventListener("hashchange", () => { if (location.hash !== "#opening") fermer(); });
   window.addEventListener("pagehide", fermer);
   window.addEventListener("keydown", (e) => { if (!racine.hidden && e.key === "Tab") { const elements = [...racine.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')]; if (!elements.length) return; const premier = elements[0], dernier = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); } else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); } } });
