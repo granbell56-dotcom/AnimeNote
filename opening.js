@@ -73,7 +73,7 @@
   const boutonBoucle = racine.querySelector('[data-action="loop"]');
   const boutonAuto = racine.querySelector('[data-action="autonext"]');
   let position = 0, minuteurIdle = 0, focusAvant = null, enDrag = false, finAtteinte = false;
-  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false;
+  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false, erreursAmbiance = 0;
   const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 32; toileAmbiante.height = 18;
   let contexteAmbiant = null;
   try { contexteAmbiant = toileAmbiante.getContext("2d", { willReadFrequently: true }); } catch {}
@@ -95,33 +95,62 @@
     ["--glow-top", "--glow-right", "--glow-bottom", "--glow-left"].forEach((nom) => racine.style.setProperty(nom, couleur));
   }
   function arreterAmbiance() { if (echantillonnageRAF) cancelAnimationFrame(echantillonnageRAF); echantillonnageRAF = 0; }
-  function moyenneBord(image, points) {
-    let r = 0, g = 0, b = 0;
-    points.forEach(([x, y]) => { const i = (y * image.width + x) * 4; r += image.data[i]; g += image.data[i+1]; b += image.data[i+2]; });
-    return `rgb(${Math.round(r / points.length)}, ${Math.round(g / points.length)}, ${Math.round(b / points.length)})`;
+  function zoneMoyenne(image, x0, y0, x1, y1) {
+    const gauche = Math.max(0, Math.floor(x0)), haut = Math.max(0, Math.floor(y0));
+    const droite = Math.min(image.width, Math.ceil(x1)), bas = Math.min(image.height, Math.ceil(y1));
+    let r = 0, g = 0, b = 0, nombre = 0;
+    for (let y = haut; y < bas; y++) {
+      for (let x = gauche; x < droite; x++) {
+        const i = (y * image.width + x) * 4;
+        r += image.data[i]; g += image.data[i + 1]; b += image.data[i + 2]; nombre++;
+      }
+    }
+    if (!nombre) return "rgb(140, 140, 140)";
+    r /= nombre; g /= nombre; b /= nombre;
+    const maximum = Math.max(r, g, b);
+    if (maximum < 140) {
+      const facteur = maximum === 0 ? 0 : 140 / maximum;
+      r = maximum === 0 ? 140 : r * facteur;
+      g = maximum === 0 ? 140 : g * facteur;
+      b = maximum === 0 ? 140 : b * facteur;
+    }
+    return `rgb(${Math.min(255, Math.round(r))}, ${Math.min(255, Math.round(g))}, ${Math.min(255, Math.round(b))})`;
   }
   function echantillonnerAmbiance(now) {
     echantillonnageRAF = 0;
     if (racine.hidden || document.hidden || video.paused || echantillonnageBloque) return;
-    if (now - dernierEchantillon >= 115) {
+    const intervalle = mouvementReduit() ? 600 : 115;
+    if (now - dernierEchantillon >= intervalle) {
       dernierEchantillon = now;
+      if (video.readyState < 2 || !video.videoWidth) {
+        echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
+        return;
+      }
       try {
-        if (!contexteAmbiant || !video.videoWidth || !video.videoHeight) throw new Error("Image vidéo indisponible");
+        if (!contexteAmbiant) throw new Error("Contexte de capture vidéo indisponible");
         contexteAmbiant.drawImage(video, 0, 0, toileAmbiante.width, toileAmbiante.height);
         const image = contexteAmbiant.getImageData(0, 0, toileAmbiante.width, toileAmbiante.height);
         const w = image.width, h = image.height;
-        racine.style.setProperty("--glow-top", moyenneBord(image, Array.from({length:w}, (_,x)=>[x,0])));
-        racine.style.setProperty("--glow-right", moyenneBord(image, Array.from({length:h}, (_,y)=>[w-1,y])));
-        racine.style.setProperty("--glow-bottom", moyenneBord(image, Array.from({length:w}, (_,x)=>[x,h-1])));
-        racine.style.setProperty("--glow-left", moyenneBord(image, Array.from({length:h}, (_,y)=>[0,y])));
-      } catch {
-        echantillonnageBloque = true; arreterAmbiance(); couleurTheme(); return;
+        racine.style.setProperty("--glow-top", zoneMoyenne(image, 0, 0, w, h * 0.3));
+        racine.style.setProperty("--glow-right", zoneMoyenne(image, w * 0.7, 0, w, h));
+        racine.style.setProperty("--glow-bottom", zoneMoyenne(image, 0, h * 0.7, w, h));
+        racine.style.setProperty("--glow-left", zoneMoyenne(image, 0, 0, w * 0.3, h));
+        erreursAmbiance = 0;
+      } catch (error) {
+        erreursAmbiance++;
+        if (erreursAmbiance > 20) {
+          console.warn("Échantillonnage de l’ambiance désactivé après plusieurs erreurs.", error);
+          echantillonnageBloque = true;
+          arreterAmbiance();
+          couleurTheme();
+          return;
+        }
       }
     }
     echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
   }
   function mouvementReduit() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } }
-  function lancerAmbiance() { if (mouvementReduit()) { arreterAmbiance(); couleurTheme(); return; } if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
+  function lancerAmbiance() { if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
   let volumeSauve = 0.8;
   try { const stocke = Number(localStorage.getItem(cleVolume)); if (Number.isFinite(stocke) && stocke >= 0 && stocke <= 1) volumeSauve = stocke; } catch {}
   range.value = String(volumeSauve); video.volume = volumeSauve;
@@ -148,7 +177,7 @@
     const item = liste[position]; racine.querySelector("[data-title]").textContent = item.title || "Opening";
     racine.querySelector("[data-meta]").textContent = `${item.anime} · ${item.number || "Opening"} · ${item.artist || "Artiste non renseigné"}`;
     racine.querySelector(".opening-backdrop").style.backgroundImage = item.cover ? `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` : "none";
-    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
+    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; erreursAmbiance = 0; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
     video.pause(); video.loop = boucleActive; video.src = String(item.video); video.load(); video.volume = Number(range.value); video.muted = video.volume === 0;
     racine.querySelector(".opening-close").focus(); majLecture(); majVolume();
     requestAnimationFrame(() => racine.classList.add("is-open")); jouer(); montrerControles();
