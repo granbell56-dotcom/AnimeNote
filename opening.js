@@ -213,24 +213,17 @@
   function ajusterVideo() {
     if (racine.hidden || !racine.isConnected || !video.isConnected || (!ambianceActive && !estEnPleinEcran())) { nettoyerTailleVideo(); return; }
     try {
+      // Un seul repère pour Ambiance et plein écran : l’écran vidéo réellement disponible.
+      // En fullscreen/fallback, son rectangle inclut déjà les zones sûres et tient compte du HUD.
       const rect = ecran.getBoundingClientRect();
       let largeur = ecran.clientWidth || rect.width;
       let hauteur = ecran.clientHeight || rect.height;
-      // En plein écran, mesurer le conteneur réel après application des zones sûres et des commandes.
-      // Si le navigateur passe directement la vidéo en plein écran, utiliser son viewport réel.
-      const pleinEcranVideo = document.fullscreenElement === video || document.webkitFullscreenElement === video || video.webkitDisplayingFullscreen === true;
-      if (pleinEcranVideo) {
+      if (!largeur || !hauteur) {
         const viewport = window.visualViewport;
         const css = getComputedStyle(racine);
         const safe = (name) => Math.max(0, parseFloat(css.getPropertyValue(name)) || 0);
-        const safeW = safe("--opening-safe-left") + safe("--opening-safe-right");
-        const safeH = safe("--opening-safe-top") + safe("--opening-safe-bottom");
-        largeur = Math.max(0, ((viewport && viewport.width) || window.innerWidth) - safeW);
-        hauteur = Math.max(0, ((viewport && viewport.height) || window.innerHeight) - safeH);
-      } else if (!largeur || !hauteur) {
-        const viewport = window.visualViewport;
-        largeur = largeur || (viewport && viewport.width) || window.innerWidth;
-        hauteur = hauteur || (viewport && viewport.height) || window.innerHeight;
+        largeur = largeur || Math.max(0, ((viewport && viewport.width) || window.innerWidth) - safe("--opening-safe-left") - safe("--opening-safe-right"));
+        hauteur = hauteur || Math.max(0, ((viewport && viewport.height) || window.innerHeight) - safe("--opening-safe-top") - safe("--opening-safe-bottom"));
       }
       if (!largeur || !hauteur || !Number.isFinite(largeur) || !Number.isFinite(hauteur)) return;
       const taille = calculerTailleVideo(largeur, hauteur, 0, rapportVideo());
@@ -299,19 +292,12 @@
   function majVolume() { const muet = video.muted || video.volume === 0; const bouton = racine.querySelector('[data-action="mute"]'); bouton.innerHTML = icone(muet ? "mute" : "volume"); bouton.setAttribute("aria-label", muet ? "Réactiver le son" : "Couper le son"); range.value = String(video.volume); }
   let stylesCorpsAvantOuverture = null;
   let etaitEnPleinEcran = false;
-  let orientationVerrouillee = false, fermetureEnCours = false;
+  let pseudoPleinEcran = false, fermetureEnCours = false;
   function estEnPip() {
     return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
   }
   function estEnPleinEcran() {
-    return document.fullscreenElement === racine || document.webkitFullscreenElement === racine ||
-      document.fullscreenElement === video || document.webkitFullscreenElement === video ||
-      video.webkitDisplayingFullscreen === true;
-  }
-  function deverrouillerOrientation() {
-    if (!orientationVerrouillee) return;
-    orientationVerrouillee = false;
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch {}
+    return pseudoPleinEcran || document.fullscreenElement === racine || document.webkitFullscreenElement === racine;
   }
   function restaurerEtatPage() {
     document.body.classList.remove("lock");
@@ -323,7 +309,6 @@
     }
     if (!estEnPleinEcran()) racine.classList.remove("is-fullscreen");
     retirerMesuresPleinEcran(!ambianceActive || racine.hidden);
-    deverrouillerOrientation();
     transitionPleinEcran = false;
   }
   function synchroniserPleinEcran() {
@@ -336,7 +321,6 @@
       planifierMesure();
     } else {
       retirerMesuresPleinEcran(true);
-      deverrouillerOrientation();
       // Quitter le plein écran ne ferme pas le lecteur : conserver son verrouillage de page.
       if (!racine.hidden && ambianceActive) { installerMesuresPleinEcran(); planifierMesure(); }
       terminerTransitionPleinEcran();
@@ -344,10 +328,15 @@
     etaitEnPleinEcran = actif;
   }
   async function quitterPleinEcran() {
+    if (pseudoPleinEcran) {
+      pseudoPleinEcran = false;
+      racine.classList.remove("is-fullscreen");
+      synchroniserPleinEcran();
+      return;
+    }
     try {
       if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
       else if (document.webkitFullscreenElement && document.webkitExitFullscreen) await document.webkitExitFullscreen();
-      else if (video.webkitDisplayingFullscreen && video.webkitExitFullscreen) await video.webkitExitFullscreen();
     } catch { /* Le navigateur a pu quitter le mode natif entre la lecture de l’état et l’appel. */ }
   }
   async function fermer(force = false) {
@@ -432,7 +421,7 @@
   boutonBoucle.addEventListener("click", () => { boucleActive = !boucleActive; video.loop = boucleActive; try { localStorage.setItem(cleBoucle, String(boucleActive)); } catch {} majOptions(); });
   boutonAuto.addEventListener("click", () => { autoSuivant = !autoSuivant; try { localStorage.setItem(cleAuto, String(autoSuivant)); } catch {} majOptions(); });
   boutonNeon.addEventListener("click", () => { qualiteNeon = ({ high: "eco", eco: "off", off: "high" })[qualiteNeon]; try { localStorage.setItem(cleNeon, qualiteNeon); } catch {} majOptions(); });
-  boutonAmbiance.addEventListener("click", () => { ambianceActive = !ambianceActive; try { localStorage.setItem(cleAmbiance, String(ambianceActive)); } catch {} majBoutonAmbiance(); echantillonnageBloque = false; arreterAmbiance(); majOptions(); if (ambianceActive) { installerMesuresPleinEcran(); ajusterVideo(); couleurTheme(); lancerAmbiance(); } else { retirerMesuresPleinEcran(); nettoyerTailleVideo(); couleurTheme(); } });
+  boutonAmbiance.addEventListener("click", () => { ambianceActive = !ambianceActive; try { localStorage.setItem(cleAmbiance, String(ambianceActive)); } catch {} majBoutonAmbiance(); echantillonnageBloque = false; arreterAmbiance(); majOptions(); if (ambianceActive) { installerMesuresPleinEcran(); ajusterVideo(); couleurTheme(); lancerAmbiance(); } else { if (estEnPleinEcran()) { installerMesuresPleinEcran(); ajusterVideo(); } else { retirerMesuresPleinEcran(); nettoyerTailleVideo(); } couleurTheme(); } });
   racine.querySelector('[data-action="prev"]').addEventListener("click", () => ouvrir(position - 1));
   racine.querySelector('[data-action="next"]').addEventListener("click", () => ouvrir(position + 1));
   const boutonPiP = racine.querySelector('[data-action="pip"]');
@@ -455,33 +444,32 @@
   boutonPleinEcran.addEventListener('click', async () => {
     if (estEnPleinEcran()) { quitterPleinEcran(); return; }
     transitionPleinEcran = true; arreterAmbiance();
-    const demandes = [
-      [racine, "requestFullscreen"], [video, "requestFullscreen"],
-      [racine, "webkitRequestFullscreen"], [video, "webkitRequestFullscreen"],
-      [video, "webkitEnterFullscreen"]
-    ];
+    // Fullscreen toujours sur le même conteneur, jamais sur la vidéo seule (iOS natif).
+    const demandes = [[racine, "requestFullscreen"], [racine, "webkitRequestFullscreen"]];
     let lance = false;
     for (const [cible, methode] of demandes) {
       if (typeof cible[methode] !== "function") continue;
       try {
-        // Prefixed WebKit/iOS methods commonly return undefined despite succeeding.
         const resultat = cible[methode]();
         if (resultat && typeof resultat.then === "function") await resultat;
         lance = true; break;
       } catch {}
     }
     if (lance) {
-      etaitEnPleinEcran = true;
+      pseudoPleinEcran = false;
       racine.classList.add("is-fullscreen");
       installerMesuresPleinEcran(); planifierMesure();
-      // Ne pas forcer l’orientation : recalculer selon le viewport réellement disponible.
       terminerTransitionPleinEcran();
-    } else { transitionPleinEcran = false; if (ambianceActive) lancerAmbiance(); }
+    } else {
+      // iPhone Safari ne fournit pas l’API fullscreen aux conteneurs : reproduire le même layout CSS.
+      pseudoPleinEcran = true;
+      racine.classList.add("is-fullscreen");
+      installerMesuresPleinEcran(); planifierMesure();
+      terminerTransitionPleinEcran();
+    }
   });
   document.addEventListener("fullscreenchange", synchroniserPleinEcran);
   document.addEventListener("webkitfullscreenchange", synchroniserPleinEcran);
-  video.addEventListener("webkitbeginfullscreen", () => { transitionPleinEcran = true; etaitEnPleinEcran = true; racine.classList.add("is-fullscreen"); installerMesuresPleinEcran(); planifierMesure(); arreterAmbiance(); terminerTransitionPleinEcran(); });
-  video.addEventListener("webkitendfullscreen", () => { synchroniserPleinEcran(); });
   racine.querySelector('[data-action="mute"]').addEventListener("click", () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = Number(range.value) || volumeSauve; majVolume(); });
   range.addEventListener("input", () => { video.volume = Number(range.value); video.muted = video.volume === 0; try { localStorage.setItem(cleVolume, String(video.volume)); } catch {} majVolume(); });
   timeline.addEventListener("pointerdown", (e) => { enDrag = true; debutInteractionHUD(); timeline.setPointerCapture(e.pointerId); chercherDepuis(e); });

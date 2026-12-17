@@ -1,4 +1,4 @@
-const CACHE = "animenote-v20";
+const CACHE = "animenote-v21";
 const CACHE_IMAGES = "animenote-images-v1";
 const PREFIXE_CACHE = "animenote-";
 const DELAI_RESEAU_MS = 3000;
