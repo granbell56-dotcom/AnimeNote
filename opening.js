@@ -61,7 +61,7 @@
 
   const racine = document.createElement("div"); racine.className = "opening-player"; racine.hidden = true;
   racine.setAttribute("role", "dialog"); racine.setAttribute("aria-modal", "true"); racine.setAttribute("aria-label", "Lecteur vidéo des openings");
-  racine.innerHTML = `<div class="opening-backdrop"></div><div class="opening-player-inner"><header class="opening-player-header"><div class="opening-player-titles"><h2 data-title></h2><p data-meta></p></div><button class="opening-close" type="button" aria-label="Fermer le lecteur">${icone("close")}</button></header><div class="opening-screen"><video class="opening-video" playsinline preload="metadata"></video><span class="opening-spinner" aria-hidden="true"></span><div class="opening-error" hidden role="alert">Impossible de lire cette vidéo. Vérifie le chemin du fichier, son format et sa disponibilité.</div></div><div class="opening-player-controls"><div class="opening-timeline" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="opening-buffered"></span><span class="opening-progress"></span><span class="opening-knob"></span></div><div class="opening-control-row"><button type="button" class="opening-control" data-action="play" aria-label="Lire">${icone("play")}</button><button type="button" class="opening-control" data-action="prev" aria-label="Opening précédent">${icone("prev")}</button><button type="button" class="opening-control" data-action="next" aria-label="Opening suivant" title="Opening suivant">${icone("next")}</button><button type="button" class="opening-control" data-action="loop" aria-label="Répéter cet opening : désactivé" aria-pressed="false" title="Répéter cet opening (L)">${icone("loop")}</button><button type="button" class="opening-control" data-action="autonext" aria-label="Lecture auto : désactivée" aria-pressed="false" title="Lecture auto : désactivée">${icone("auto")}</button><span class="opening-time"><span data-current>0:00</span> / <span data-duration>0:00</span></span><span class="opening-volume"><button type="button" class="opening-control" data-action="mute" aria-label="Couper le son">${icone("volume")}</button><input type="range" min="0" max="1" step="0.01" aria-label="Volume"></span><span class="opening-control-spacer"></span><button type="button" class="opening-control" data-action="fullscreen" aria-label="Plein écran">${icone("full")}</button></div></div></div>`;
+  racine.innerHTML = `<div class="opening-backdrop"></div><div class="opening-player-inner"><header class="opening-player-header"><div class="opening-player-titles"><h2 data-title></h2><p data-meta></p></div><button class="opening-close" type="button" aria-label="Fermer le lecteur">${icone("close")}</button></header><div class="opening-screen"><video class="opening-video" playsinline preload="metadata"></video><span class="opening-spinner" aria-hidden="true"></span><div class="opening-error" hidden role="alert">Impossible de lire cette vidéo. Vérifie le chemin du fichier, son format et sa disponibilité.</div></div><div class="opening-player-controls"><div class="opening-timeline" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="opening-buffered"></span><span class="opening-progress"></span><span class="opening-knob"></span></div><div class="opening-control-row"><button type="button" class="opening-control" data-action="play" aria-label="Lire">${icone("play")}</button><button type="button" class="opening-control" data-action="prev" aria-label="Opening précédent">${icone("prev")}</button><button type="button" class="opening-control" data-action="next" aria-label="Opening suivant" title="Opening suivant">${icone("next")}</button><button type="button" class="opening-control" data-action="loop" aria-label="Répéter cet opening : désactivé" aria-pressed="false" title="Répéter cet opening (L)">${icone("loop")}</button><button type="button" class="opening-control" data-action="autonext" aria-label="Lecture auto : désactivée" aria-pressed="false" title="Lecture auto : désactivée">${icone("auto")}</button><button type="button" class="opening-control opening-quality-control" data-action="neon" aria-label="Qualité du néon : élevée" title="Qualité du néon : élevée">Néon : élevé</button><span class="opening-time"><span data-current>0:00</span> / <span data-duration>0:00</span></span><span class="opening-volume"><button type="button" class="opening-control" data-action="mute" aria-label="Couper le son">${icone("volume")}</button><input type="range" min="0" max="1" step="0.01" aria-label="Volume"></span><span class="opening-control-spacer"></span><button type="button" class="opening-control" data-action="fullscreen" aria-label="Plein écran">${icone("full")}</button></div></div></div>`;
   document.body.append(racine);
   const video = racine.querySelector("video"), spinner = racine.querySelector(".opening-spinner"), erreur = racine.querySelector(".opening-error");
   const progress = racine.querySelector(".opening-progress"), buffered = racine.querySelector(".opening-buffered"), knob = racine.querySelector(".opening-knob");
@@ -70,15 +70,17 @@
   const cleVolume = "animenote-opening-volume";
   const cleBoucle = "animenote-opening-loop-v1";
   const cleAuto = "animenote-opening-autonext-v2";
+  const cleNeon = "animenote-opening-neon-quality-v1";
   const boutonBoucle = racine.querySelector('[data-action="loop"]');
   const boutonAuto = racine.querySelector('[data-action="autonext"]');
+  const boutonNeon = racine.querySelector('[data-action="neon"]');
   let position = 0, minuteurIdle = 0, focusAvant = null, enDrag = false, finAtteinte = false;
-  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false;
-  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 48; toileAmbiante.height = 27;
+  let echantillonnageTimer = 0, echantillonnageVideoFrame = 0, echantillonnageBloque = false;
+  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 32; toileAmbiante.height = 18;
   let contexteAmbiant = null;
   try { contexteAmbiant = toileAmbiante.getContext("2d", { willReadFrequently: true }); } catch {}
-  let boucleActive = false, autoSuivant = false;
-  try { boucleActive = localStorage.getItem(cleBoucle) === "true"; autoSuivant = localStorage.getItem(cleAuto) === "true"; } catch {}
+  let boucleActive = false, autoSuivant = false, qualiteNeon = "high";
+  try { boucleActive = localStorage.getItem(cleBoucle) === "true"; autoSuivant = localStorage.getItem(cleAuto) === "true"; const qualiteSauvee = localStorage.getItem(cleNeon); if (["high", "eco", "off"].includes(qualiteSauvee)) qualiteNeon = qualiteSauvee; } catch {}
   video.loop = boucleActive;
   function majOptions() {
     boutonBoucle.classList.toggle("is-active", boucleActive); boutonBoucle.setAttribute("aria-pressed", String(boucleActive));
@@ -87,6 +89,12 @@
     boutonAuto.classList.toggle("is-active", autoSuivant); boutonAuto.setAttribute("aria-pressed", String(autoSuivant));
     boutonAuto.setAttribute("aria-label", `Lecture auto : ${autoSuivant ? "activée" : "désactivée"}`);
     boutonAuto.title = `Lecture auto : ${autoSuivant ? "activée" : "désactivée"}`;
+    const libellesNeon = { high: "élevée", eco: "éco", off: "désactivée" };
+    boutonNeon.textContent = `Néon : ${qualiteNeon === "high" ? "élevé" : libellesNeon[qualiteNeon]}`;
+    boutonNeon.classList.toggle("is-active", qualiteNeon !== "off");
+    boutonNeon.setAttribute("aria-label", `Qualité du néon : ${libellesNeon[qualiteNeon]}`);
+    boutonNeon.setAttribute("aria-pressed", String(qualiteNeon !== "off"));
+    boutonNeon.title = `Qualité du néon : ${libellesNeon[qualiteNeon]} (cliquer pour modifier)`;
   }
   majOptions();
   const bordsAmbiants = ["top", "right", "bottom", "left"];
@@ -113,7 +121,12 @@
       racine.style.setProperty(`--glow-${bord}`, couleur);
     });
   }
-  function arreterAmbiance() { if (echantillonnageRAF) cancelAnimationFrame(echantillonnageRAF); echantillonnageRAF = 0; }
+  function arreterAmbiance() {
+    if (echantillonnageTimer) clearTimeout(echantillonnageTimer);
+    echantillonnageTimer = 0;
+    if (echantillonnageVideoFrame && typeof video.cancelVideoFrameCallback === "function") video.cancelVideoFrameCallback(echantillonnageVideoFrame);
+    echantillonnageVideoFrame = 0;
+  }
   function moyenneZone(image, xDebut, xFin, yDebut, yFin) {
     let r = 0, g = 0, b = 0, nombre = 0;
     for (let y = yDebut; y < yFin; y++) for (let x = xDebut; x < xFin; x++) {
@@ -134,35 +147,56 @@
     });
   }
   function couleurCSS(rgb) { return `rgb(${rgb.map((c) => Math.round(c)).join(", ")})`; }
-  function echantillonnerAmbiance(now) {
-    echantillonnageRAF = 0;
-    if (racine.hidden || document.hidden || video.paused || echantillonnageBloque) return;
-    if (now - dernierEchantillon >= 42) {
-      dernierEchantillon = now;
-      try {
-        if (!contexteAmbiant || !video.videoWidth || !video.videoHeight) throw new Error("Image vidéo indisponible");
-        contexteAmbiant.drawImage(video, 0, 0, toileAmbiante.width, toileAmbiante.height);
-        const image = contexteAmbiant.getImageData(0, 0, toileAmbiante.width, toileAmbiante.height);
-        bordsAmbiants.forEach((bord) => {
-          const cibles = zonesBord(image, bord);
-          cibles.forEach((cible, index) => {
-            const actuelle = couleursActuelles[bord][index];
-            for (let canal = 0; canal < 3; canal++) actuelle[canal] += (cible[canal] - actuelle[canal]) * 0.22;
-            racine.style.setProperty(`--glow-${bord}-${index + 1}`, couleurCSS(actuelle));
-          });
-          const moyenne = couleursActuelles[bord].reduce((somme, rgb) => somme.map((c, i) => c + rgb[i] / zonesParBord), [0, 0, 0]);
-          racine.style.setProperty(`--glow-${bord}`, couleurCSS(moyenne));
+  function mobileOuPeuPuissant() {
+    let pointeurGrossier = false;
+    try { pointeurGrossier = window.matchMedia("(pointer: coarse)").matches; } catch {}
+    return pointeurGrossier || (Number(navigator.hardwareConcurrency) > 0 && Number(navigator.hardwareConcurrency) <= 4);
+  }
+  function intervalleAmbiance() {
+    if (qualiteNeon === "off") return 0;
+    const economie = qualiteNeon === "eco";
+    return mobileOuPeuPuissant() ? (economie ? 300 : 200) : (economie ? 200 : 100);
+  }
+  function echantillonnerAmbiance() {
+    echantillonnageVideoFrame = 0;
+    if (racine.hidden || document.hidden || video.paused || video.ended || echantillonnageBloque || qualiteNeon === "off") return;
+    try {
+      if (!contexteAmbiant || !video.videoWidth || !video.videoHeight) throw new Error("Image vidéo indisponible");
+      contexteAmbiant.drawImage(video, 0, 0, toileAmbiante.width, toileAmbiante.height);
+      const image = contexteAmbiant.getImageData(0, 0, toileAmbiante.width, toileAmbiante.height);
+      bordsAmbiants.forEach((bord) => {
+        const cibles = zonesBord(image, bord);
+        cibles.forEach((cible, index) => {
+          const actuelle = couleursActuelles[bord][index];
+          for (let canal = 0; canal < 3; canal++) actuelle[canal] += (cible[canal] - actuelle[canal]) * 0.32;
+          racine.style.setProperty(`--glow-${bord}-${index + 1}`, couleurCSS(actuelle));
         });
-      } catch {
-        // Les vidéos hébergées sans CORS peuvent rendre le canvas illisible : on restaure le thème.
-        echantillonnageBloque = true; arreterAmbiance(); couleurTheme(); return;
-      }
+        const moyenne = couleursActuelles[bord].reduce((somme, rgb) => somme.map((c, i) => c + rgb[i] / zonesParBord), [0, 0, 0]);
+        racine.style.setProperty(`--glow-${bord}`, couleurCSS(moyenne));
+      });
+    } catch {
+      // Les vidéos hébergées sans CORS peuvent rendre le canvas illisible : on restaure le thème.
+      echantillonnageBloque = true; arreterAmbiance(); couleurTheme(); return;
     }
-    // RAF est automatiquement limité au rafraîchissement de l’écran; les pixels sont lus à ~24 fps.
-    echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
+    planifierAmbiance();
+  }
+  function planifierAmbiance() {
+    if (echantillonnageTimer || echantillonnageVideoFrame || racine.hidden || document.hidden || video.paused || video.ended || echantillonnageBloque) return;
+    const delai = intervalleAmbiance();
+    if (!delai) return;
+    echantillonnageTimer = setTimeout(() => {
+      echantillonnageTimer = 0;
+      if (racine.hidden || document.hidden || video.paused || video.ended || echantillonnageBloque || qualiteNeon === "off") return;
+      if (typeof video.requestVideoFrameCallback === "function") {
+        echantillonnageVideoFrame = video.requestVideoFrameCallback(echantillonnerAmbiance);
+      } else echantillonnerAmbiance();
+    }, delai);
   }
   function mouvementReduit() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } }
-  function lancerAmbiance() { if (mouvementReduit()) { arreterAmbiance(); couleurTheme(); return; } if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
+  function lancerAmbiance() {
+    if (mouvementReduit() || qualiteNeon === "off") { arreterAmbiance(); couleurTheme(); return; }
+    planifierAmbiance();
+  }
   let volumeSauve = 0.8;
   try { const stocke = Number(localStorage.getItem(cleVolume)); if (Number.isFinite(stocke) && stocke >= 0 && stocke <= 1) volumeSauve = stocke; } catch {}
   range.value = String(volumeSauve); video.volume = volumeSauve;
@@ -189,7 +223,7 @@
     const item = liste[position]; racine.querySelector("[data-title]").textContent = item.title || "Opening";
     racine.querySelector("[data-meta]").textContent = `${item.anime} · ${item.number || "Opening"} · ${item.artist || "Artiste non renseigné"}`;
     racine.querySelector(".opening-backdrop").style.backgroundImage = item.cover ? `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` : "none";
-    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
+    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; arreterAmbiance(); couleurTheme(); document.body.classList.add("lock");
     video.pause(); video.loop = boucleActive; video.src = String(item.video); video.load(); video.volume = Number(range.value); video.muted = video.volume === 0;
     racine.querySelector(".opening-close").focus(); majLecture(); majVolume();
     requestAnimationFrame(() => racine.classList.add("is-open")); jouer(); montrerControles();
@@ -204,6 +238,7 @@
   racine.querySelector('[data-action="play"]').addEventListener("click", () => { if (finAtteinte) { video.currentTime = 0; finAtteinte = false; racine.classList.remove("is-ended"); jouer(); } else video.paused ? jouer() : video.pause(); });
   boutonBoucle.addEventListener("click", () => { boucleActive = !boucleActive; video.loop = boucleActive; try { localStorage.setItem(cleBoucle, String(boucleActive)); } catch {} majOptions(); });
   boutonAuto.addEventListener("click", () => { autoSuivant = !autoSuivant; try { localStorage.setItem(cleAuto, String(autoSuivant)); } catch {} majOptions(); });
+  boutonNeon.addEventListener("click", () => { qualiteNeon = ({ high: "eco", eco: "off", off: "high" })[qualiteNeon]; try { localStorage.setItem(cleNeon, qualiteNeon); } catch {} arreterAmbiance(); majOptions(); if (qualiteNeon === "off") couleurTheme(); else lancerAmbiance(); });
   racine.querySelector('[data-action="prev"]').addEventListener("click", () => ouvrir(position - 1));
   racine.querySelector('[data-action="next"]').addEventListener("click", () => ouvrir(position + 1));
   racine.querySelector('[data-action="fullscreen"]').addEventListener("click", async () => { try { if (!document.fullscreenElement) await (racine.requestFullscreen ? racine.requestFullscreen() : video.requestFullscreen()); else await document.exitFullscreen(); } catch {} });

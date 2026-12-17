@@ -1,3 +1,23 @@
+@property --glow-top-1 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-top-2 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-top-3 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-top-4 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-top-5 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-right-1 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-right-2 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-right-3 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-right-4 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-right-5 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-bottom-1 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-bottom-2 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-bottom-3 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-bottom-4 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-bottom-5 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-left-1 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-left-2 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-left-3 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-left-4 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
+@property --glow-left-5 { syntax: "<color>"; inherits: true; initial-value: #ff2bd6; }
 /* Composants Opening — couleurs et typographies héritées du thème AnimeNote. */
 .opening-page { padding-top: clamp(32px, 6vw, 72px); padding-bottom: 60px; }
 .opening-heading { margin-bottom: 30px; }
@@ -18,7 +38,7 @@
 .opening-card-meta { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
 .opening-number { color: color-mix(in srgb, var(--f), white 18%); font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .opening-empty { padding: 30px 18px; border: 1px dashed var(--line); border-radius: 16px; color: var(--mut); text-align: center; }
-.opening-player { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; overflow: hidden; background: rgba(5,4,7,.93); opacity: 0; transition: opacity .22s; }
+.opening-player { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; overflow: hidden; background: rgba(5,4,7,.93); opacity: 0; transition: opacity .22s, --glow-top-1 .24s ease, --glow-top-2 .24s ease, --glow-top-3 .24s ease, --glow-top-4 .24s ease, --glow-top-5 .24s ease, --glow-right-1 .24s ease, --glow-right-2 .24s ease, --glow-right-3 .24s ease, --glow-right-4 .24s ease, --glow-right-5 .24s ease, --glow-bottom-1 .24s ease, --glow-bottom-2 .24s ease, --glow-bottom-3 .24s ease, --glow-bottom-4 .24s ease, --glow-bottom-5 .24s ease, --glow-left-1 .24s ease, --glow-left-2 .24s ease, --glow-left-3 .24s ease, --glow-left-4 .24s ease, --glow-left-5 .24s ease; }
 .opening-player.is-open { opacity: 1; }
 .opening-backdrop { position: absolute; inset: -30px; background-position: center; background-size: cover; filter: blur(32px) brightness(.28) saturate(1.2); transform: scale(1.1); }
 .opening-player::after { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 0%, rgba(4,3,6,.35) 70%, rgba(4,3,6,.8)); content: ""; pointer-events: none; }
@@ -46,6 +66,7 @@
 .opening-knob { position: absolute; top: 3px; left: 0; width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; background: var(--f); transform: translateX(-50%); pointer-events: none; }
 .opening-control-row { display: flex; align-items: center; gap: 10px; }
 .opening-control { width: 38px; height: 38px; }
+.opening-quality-control { width: auto; min-width: 88px; padding: 0 10px; border-radius: 999px; color: var(--txt); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .opening-control svg { width: 18px; height: 18px; }
 .opening-control.is-active { color: var(--f); border-color: color-mix(in srgb, var(--f), white 12%); background: color-mix(in srgb, var(--f), transparent 84%); box-shadow: 0 0 14px color-mix(in srgb, var(--f), transparent 72%); }
 .opening-player.is-ended .opening-screen { border-color: color-mix(in srgb, var(--f), transparent 45%); }
@@ -63,6 +84,7 @@
  .opening-video { max-height: 54vh; }
  .opening-control-row { gap: 5px; flex-wrap: wrap; }
  .opening-control { width: 34px; height: 36px; }
+ .opening-quality-control { width: auto; min-width: 78px; height: 32px; padding: 0 8px; font-size: 10px; }
  .opening-volume input { width: 62px; }
  .opening-control-spacer { display: none; }
  .opening-time { min-width: 74px; font-size: 11px; }
