@@ -34,7 +34,7 @@
 .opening-screen::before { position: absolute; z-index: 0; inset: 0; border-radius: inherit; box-shadow: 0 0 var(--ambience-blur, 0px) var(--ambience-spread, 10px) color-mix(in srgb, var(--glow-edge, var(--f)), transparent calc(100% - var(--ambience-opacity, 0%))); content: ""; opacity: 1; pointer-events: none; transition: box-shadow .2s ease, opacity .2s ease; }
 .opening-player:not(.is-ambiance) .opening-screen::before { display: none; }
 .opening-player.is-fullscreen .opening-screen::before { display: none; }
-.opening-video { position: relative; z-index: 1; display: block; width: 100%; max-height: min(66vh, 680px); aspect-ratio: 16 / 9; object-fit: contain; background: #030204; }
+.opening-video { position: relative; z-index: 1; display: block; width: 100%; height: auto; max-width: 100%; max-height: min(66vh, 680px); aspect-ratio: auto; object-fit: contain; background: #030204; }
 .opening-spinner { position: absolute; width: 46px; height: 46px; border: 3px solid rgba(255,255,255,.19); border-top-color: var(--f); border-radius: 50%; animation: opening-spin .8s linear infinite; pointer-events: none; }
 .opening-error { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 9px; padding: 24px; background: rgba(5,4,7,.88); color: var(--txt); text-align: center; }
 .opening-error[hidden],.opening-spinner[hidden] { display: none; }
@@ -48,6 +48,7 @@
 .opening-knob { position: absolute; top: 3px; left: 0; width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; background: var(--f); transform: translateX(-50%); pointer-events: none; }
 .opening-control-row { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: nowrap; }
 .opening-control { width: 38px; height: 38px; }
+.opening-quality-control { width: 112px; min-width: 112px; flex: 0 0 112px; justify-content: center; padding: 0 6px; border-radius: 999px; color: var(--txt); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .opening-ambiance-control { width: 86px; min-width: 86px; flex: 0 0 86px; justify-content: center; padding: 0 6px; border-radius: 999px; color: var(--txt); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .opening-control svg { width: 18px; height: 18px; }
 .opening-control.is-active { color: var(--f); border-color: color-mix(in srgb, var(--f), white 12%); background: color-mix(in srgb, var(--f), transparent 84%); box-shadow: 0 0 14px color-mix(in srgb, var(--f), transparent 72%); }
@@ -64,13 +65,14 @@
  .opening-player-titles h2 { max-width: calc(100vw - 90px); font-size: 22px; }
  .opening-screen { border-radius: 11px; }
  .opening-video { max-height: 54vh; }
- .opening-control-row { display: grid; grid-template-columns: repeat(4, 34px) minmax(70px, 1fr) 34px; grid-template-rows: 36px 36px; align-items: center; gap: 5px; min-width: 0; overflow: visible; padding-bottom: 2px; touch-action: manipulation; }
+ .opening-control-row { display: grid; grid-template-columns: repeat(4, 28px) repeat(2, minmax(58px, 1fr)); grid-template-rows: 36px 36px; align-items: center; gap: 5px; min-width: 0; overflow: visible; padding-bottom: 2px; touch-action: manipulation; }
  .opening-control { width: 34px; height: 36px; }
  .opening-control-row > [data-action="play"] { grid-column: 1; grid-row: 1; }
  .opening-control-row > [data-action="prev"] { grid-column: 2; grid-row: 1; }
  .opening-control-row > [data-action="next"] { grid-column: 3; grid-row: 1; }
  .opening-control-row > [data-action="loop"] { grid-column: 4; grid-row: 1; }
  .opening-control-row > [data-action="autonext"] { grid-column: 5; grid-row: 1; }
+ .opening-control-row > [data-action="neon"] { grid-column: 6; grid-row: 1; width: 100%; min-width: 0; height: 32px; padding: 0 2px; font-size: 8px; }
  .opening-control-row > [data-action="fullscreen"] { grid-column: 6; grid-row: 2; justify-self: end; }
  .opening-ambiance-control { grid-column: 5; grid-row: 2; width: 100%; min-width: 0; height: 32px; padding: 0 2px; font-size: 9px; }
  .opening-time { grid-column: 1 / span 2; grid-row: 2; width: 74px; min-width: 74px; font-size: 11px; }
@@ -85,7 +87,7 @@
 /* Mode plein écran : vidéo et commandes restent cadrées dans les deux orientations. */
 .opening-player:fullscreen,
 .opening-player:-webkit-full-screen {
-  position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100dvh; min-height: 100dvh; max-height: none;
+  position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100vh; height: 100dvh; min-height: 0; max-height: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overflow: hidden; border-radius: 0;
 }
@@ -96,13 +98,13 @@
 .opening-player:fullscreen .opening-screen,
 .opening-player:-webkit-full-screen .opening-screen { width: 100%; flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: 0; }
 .opening-player:fullscreen .opening-video,
-.opening-player:-webkit-full-screen .opening-video { width: 100%; height: 100%; max-height: none; object-fit: contain; aspect-ratio: auto; }
+.opening-player:-webkit-full-screen .opening-video { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; aspect-ratio: auto; }
 .opening-player:fullscreen .opening-player-controls,
 .opening-player:-webkit-full-screen .opening-player-controls { flex: 0 0 auto; padding-bottom: max(3px, env(safe-area-inset-bottom)); }
-.opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) { position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100dvh; min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) { position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100vh; height: 100dvh; min-height: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) .opening-player-inner { width: min(100%, 1440px); height: 100%; max-height: 100%; }
 .opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) .opening-screen { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) .opening-video { width: 100%; height: 100%; max-height: none; object-fit: contain; aspect-ratio: auto; }
+.opening-player.is-fullscreen:not(:fullscreen):not(:-webkit-full-screen) .opening-video { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; aspect-ratio: auto; }
 @media (max-height: 520px) {
  .opening-player:fullscreen .opening-player-inner, .opening-player:-webkit-full-screen .opening-player-inner { gap: 4px; }
  .opening-player:fullscreen .opening-player-header, .opening-player:-webkit-full-screen .opening-player-header { align-items: center; }
@@ -113,3 +115,8 @@
 @media (max-height: 520px) { .opening-player.is-fullscreen .opening-player-header { align-items: center; } .opening-player.is-fullscreen .opening-player-titles h2 { font-size: 18px; } .opening-player.is-fullscreen .opening-player-controls { opacity: 1 !important; } }
 
 .opening-player.is-fullscreen .opening-player-controls, .opening-player.is-fullscreen .opening-player-header { opacity: 1 !important; }
+
+/* Le mode Néon reste indépendant de l’option Ambiance. */
+.opening-player.is-neon .opening-screen { border-color: color-mix(in srgb, var(--f), white 15%); box-shadow: 0 0 var(--neon-blur, 30px) color-mix(in srgb, var(--f), transparent var(--neon-transparency, 58%)); }
+.opening-player[data-neon="eco"] { --neon-blur: 14px; --neon-transparency: 72%; }
+.opening-player[data-neon="high"] { --neon-blur: 32px; --neon-transparency: 52%; }
