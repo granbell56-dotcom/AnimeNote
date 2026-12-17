@@ -33,7 +33,6 @@
 .opening-screen { position: relative; display: grid; min-height: 0; flex: 1; place-items: center; overflow: visible; isolation: isolate; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; background: #030204; box-shadow: 0 22px 90px rgba(0,0,0,.45); }
 .opening-screen::before { position: absolute; z-index: 0; inset: 0; border-radius: inherit; box-shadow: 0 0 var(--ambience-blur, 0px) var(--ambience-spread, 10px) color-mix(in srgb, var(--glow-edge, var(--f)), transparent calc(100% - var(--ambience-opacity, 0%))); content: ""; opacity: 1; pointer-events: none; transition: box-shadow .2s ease, opacity .2s ease; }
 .opening-player:not(.is-ambiance) .opening-screen::before { display: none; }
-.opening-player.is-fullscreen .opening-screen::before { display: none; }
 .opening-video { position: relative; z-index: 1; display: block; width: 100%; height: auto; max-width: 100%; max-height: min(66vh, 680px); aspect-ratio: auto; object-fit: contain; background: #030204; }
 .opening-spinner { position: absolute; width: 46px; height: 46px; border: 3px solid rgba(255,255,255,.19); border-top-color: var(--f); border-radius: 50%; animation: opening-spin .8s linear infinite; pointer-events: none; }
 .opening-error { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 9px; padding: 24px; background: rgba(5,4,7,.88); color: var(--txt); text-align: center; }
@@ -63,7 +62,9 @@
 .opening-volume { display: flex; align-items: center; gap: 6px; flex: 0 0 146px; width: 146px; min-width: 146px; }
 .opening-volume .opening-control { flex: 0 0 38px; }
 .opening-volume input { display: block; width: 100px; min-width: 100px; flex: 0 0 100px; height: 4px; accent-color: var(--f); cursor: pointer; }
-.opening-player.is-idle .opening-player-controls,.opening-player.is-idle .opening-player-header { opacity: 0; cursor: none; }
+.opening-player.is-idle { cursor: none !important; }
+.opening-player.is-idle .opening-player-controls,.opening-player.is-idle .opening-player-header { opacity: 0; pointer-events: none; }
+.opening-player.is-idle .opening-player-controls *, .opening-player.is-idle .opening-player-header * { cursor: none !important; }
 @media (max-width: 960px) {
  .opening-player-inner { width: calc(100% - 24px); max-height: calc(100dvh - 24px); gap: 10px; }
  .opening-player-header { gap: 10px; }
@@ -122,11 +123,15 @@
  .opening-player:fullscreen .opening-control-row, .opening-player:-webkit-full-screen .opening-control-row { gap: 4px; }
 }
 
-@media (max-height: 520px) { .opening-player.is-fullscreen .opening-player-header { align-items: center; } .opening-player.is-fullscreen .opening-player-titles h2 { font-size: 18px; } .opening-player.is-fullscreen .opening-player-controls { opacity: 1 !important; } }
+@media (max-height: 520px) { .opening-player.is-fullscreen .opening-player-header { align-items: center; } .opening-player.is-fullscreen .opening-player-titles h2 { font-size: 18px; }  }
 
-.opening-player.is-fullscreen .opening-player-controls, .opening-player.is-fullscreen .opening-player-header { opacity: 1 !important; }
 
 /* Le mode Néon reste indépendant de l’option Ambiance. */
 .opening-player.is-neon .opening-screen { border-color: color-mix(in srgb, var(--f), white 15%); box-shadow: 0 0 var(--neon-blur, 30px) color-mix(in srgb, var(--f), transparent var(--neon-transparency, 58%)); }
 .opening-player[data-neon="eco"] { --neon-blur: 14px; --neon-transparency: 72%; }
 .opening-player[data-neon="high"] { --neon-blur: 32px; --neon-transparency: 52%; }
+
+/* Notice droits d’auteur : discret, lisible et attaché à la section Opening. */
+.opening-rights-notice { max-width: 900px; margin: -14px 0 26px; padding: 10px 13px; border-left: 2px solid color-mix(in srgb, var(--f), transparent 35%); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--panel), transparent 24%); color: var(--mut); font-size: 12px; line-height: 1.55; }
+.opening-rights-notice strong { color: var(--txt); font-weight: 700; }
+.opening-player { --opening-safe-top: env(safe-area-inset-top, 0px); --opening-safe-right: env(safe-area-inset-right, 0px); --opening-safe-bottom: env(safe-area-inset-bottom, 0px); --opening-safe-left: env(safe-area-inset-left, 0px); }
