@@ -214,6 +214,9 @@
   let stylesCorpsAvantOuverture = null;
   let etaitEnPleinEcran = false;
   let orientationVerrouillee = false;
+  function estEnPip() {
+    return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  }
   function estEnPleinEcran() {
     return document.fullscreenElement === racine || document.webkitFullscreenElement === racine ||
       document.fullscreenElement === video || document.webkitFullscreenElement === video ||
@@ -237,9 +240,9 @@
   function synchroniserPleinEcran() {
     const actif = estEnPleinEcran();
     racine.classList.toggle("is-fullscreen", actif);
-    if (etaitEnPleinEcran && !actif && !racine.hidden) fermer();
+    // Quitter le plein écran ne doit pas fermer le lecteur ni laisser la page verrouillée.
     etaitEnPleinEcran = actif;
-    if (!actif) deverrouillerOrientation();
+    if (!actif) { deverrouillerOrientation(); restaurerEtatPage(); }
   }
   function quitterPleinEcran() {
     try {
@@ -248,7 +251,8 @@
       else if (video.webkitDisplayingFullscreen && video.webkitExitFullscreen) video.webkitExitFullscreen();
     } catch {}
   }
-  function fermer() {
+  function fermer(force = false) {
+    if (!force && estEnPip()) { arreterAmbiance(); return false; }
     const etaitOuvert = !racine.hidden;
     quitterPleinEcran();
     arreterAmbiance(); video.pause(); video.removeAttribute("src"); video.load();
@@ -256,6 +260,7 @@
     clearTimeout(minuteurIdle); spinner.hidden = true; erreur.hidden = true;
     restaurerEtatPage(); etaitEnPleinEcran = false;
     if (etaitOuvert && focusAvant && document.contains(focusAvant)) focusAvant.focus();
+    return true;
   }
   function ouvrir(index) {
     if (!liste.length) return;
@@ -283,27 +288,37 @@
   boutonNeon.addEventListener("click", () => { qualiteNeon = ({ high: "eco", eco: "off", off: "high" })[qualiteNeon]; try { localStorage.setItem(cleNeon, qualiteNeon); } catch {} arreterAmbiance(); majOptions(); if (qualiteNeon === "off") couleurTheme(); else lancerAmbiance(); });
   racine.querySelector('[data-action="prev"]').addEventListener("click", () => ouvrir(position - 1));
   racine.querySelector('[data-action="next"]').addEventListener("click", () => ouvrir(position + 1));
-  racine.querySelector('[data-action="fullscreen"]').addEventListener("click", async () => {
-    try {
-      if (estEnPleinEcran()) { quitterPleinEcran(); return; }
-      if (racine.requestFullscreen) await racine.requestFullscreen();
-      else if (racine.webkitRequestFullscreen) racine.webkitRequestFullscreen();
-      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-      else if (video.requestFullscreen) await video.requestFullscreen();
-      etaitEnPleinEcran = estEnPleinEcran();
-      racine.classList.toggle("is-fullscreen", etaitEnPleinEcran);
+  const boutonPleinEcran = racine.querySelector('[data-action="fullscreen"]');
+  // Keep the control available even on mobile browsers without the standard API.
+  boutonPleinEcran.hidden = false;
+  boutonPleinEcran.disabled = false;
+  boutonPleinEcran.addEventListener('click', async () => {
+    if (estEnPleinEcran()) { quitterPleinEcran(); return; }
+    const demandes = [
+      [racine, "requestFullscreen"], [video, "requestFullscreen"],
+      [racine, "webkitRequestFullscreen"], [video, "webkitRequestFullscreen"],
+      [video, "webkitEnterFullscreen"]
+    ];
+    let lance = false;
+    for (const [cible, methode] of demandes) {
+      if (typeof cible[methode] !== "function") continue;
       try {
-        if (screen.orientation && screen.orientation.lock && etaitEnPleinEcran) {
-          await screen.orientation.lock("landscape");
-          orientationVerrouillee = true;
-        }
-      } catch { orientationVerrouillee = false; }
-    } catch {}
+        // Prefixed WebKit/iOS methods commonly return undefined despite succeeding.
+        const resultat = cible[methode]();
+        if (resultat && typeof resultat.then === "function") await resultat;
+        lance = true; break;
+      } catch {}
+    }
+    if (lance) {
+      etaitEnPleinEcran = true;
+      racine.classList.add("is-fullscreen");
+      try { if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock("landscape"); orientationVerrouillee = true; } } catch { orientationVerrouillee = false; }
+    }
   });
   document.addEventListener("fullscreenchange", synchroniserPleinEcran);
   document.addEventListener("webkitfullscreenchange", synchroniserPleinEcran);
   video.addEventListener("webkitbeginfullscreen", () => { etaitEnPleinEcran = true; racine.classList.add("is-fullscreen"); });
-  video.addEventListener("webkitendfullscreen", () => { racine.classList.remove("is-fullscreen"); if (etaitEnPleinEcran) { etaitEnPleinEcran = false; fermer(); } });
+  video.addEventListener("webkitendfullscreen", () => { racine.classList.remove("is-fullscreen"); etaitEnPleinEcran = false; restaurerEtatPage(); });
   racine.querySelector('[data-action="mute"]').addEventListener("click", () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = Number(range.value) || volumeSauve; majVolume(); });
   range.addEventListener("input", () => { video.volume = Number(range.value); video.muted = video.volume === 0; try { localStorage.setItem(cleVolume, String(video.volume)); } catch {} majVolume(); });
   timeline.addEventListener("pointerdown", (e) => { enDrag = true; timeline.setPointerCapture(e.pointerId); chercherDepuis(e); });
@@ -324,6 +339,20 @@
   });
   video.addEventListener("error", () => { spinner.hidden = true; erreur.hidden = false; });
   video.addEventListener("volumechange", majVolume);
+  video.addEventListener("enterpictureinpicture", arreterAmbiance);
+  video.addEventListener("leavepictureinpicture", () => { if (!document.hidden) lancerAmbiance(); });
+  video.addEventListener("webkitpresentationmodechanged", () => {
+    if (estEnPip()) arreterAmbiance(); else if (!document.hidden) lancerAmbiance();
+  });
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", () => jouer());
+      navigator.mediaSession.setActionHandler("pause", () => video.pause());
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => { video.currentTime = Math.max(0, video.currentTime - (details.seekOffset || 10)); });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + (details.seekOffset || 10)); });
+      navigator.mediaSession.setActionHandler("seekto", (details) => { if (Number.isFinite(details.seekTime)) video.currentTime = details.seekTime; });
+    } catch {}
+  }
   document.addEventListener("keydown", (e) => {
     if (racine.hidden) return;
     if (e.key === "Escape") { e.preventDefault(); fermer(); return; }
@@ -340,15 +369,17 @@
     montrerControles();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { arreterAmbiance(); if (!racine.hidden) fermer(); }
-    else { synchroniserPleinEcran(); lancerAmbiance(); }
+    if (document.hidden) {
+      arreterAmbiance();
+      if (!racine.hidden && !estEnPip()) fermer();
+    } else { synchroniserPleinEcran(); lancerAmbiance(); }
   });
   try {
     const mediaMouvementReduit = window.matchMedia("(prefers-reduced-motion: reduce)");
     mediaMouvementReduit.addEventListener("change", (e) => { if (e.matches) { arreterAmbiance(); couleurTheme(); } else lancerAmbiance(); });
   } catch {}
   window.addEventListener("hashchange", () => { if (location.hash !== "#opening") fermer(); });
-  window.addEventListener("pagehide", fermer);
+  window.addEventListener("pagehide", () => { arreterAmbiance(); if (!estEnPip()) fermer(); });
   window.addEventListener("pageshow", () => { if (!estEnPleinEcran()) restaurerEtatPage(); });
   window.addEventListener("keydown", (e) => { if (!racine.hidden && e.key === "Tab") { const elements = [...racine.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')]; if (!elements.length) return; const premier = elements[0], dernier = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); } else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); } } });
 })();
