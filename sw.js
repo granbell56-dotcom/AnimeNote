@@ -1,4 +1,4 @@
-const CACHE = "animenote-v10";
+const CACHE = "animenote-v16";
 const CACHE_IMAGES = "animenote-images-v1";
 const PREFIXE_CACHE = "animenote-";
 const DELAI_RESEAU_MS = 3000;
@@ -15,6 +15,21 @@ const FICHIERS = [
   "./opening.js",
   "./opening.css",
   "./sw.js",
+];
+
+// Pochettes référencées dans op.js : chacune est ajoutée séparément pour qu’une
+// image absente ne bloque jamais l’installation du service worker.
+const COUVERTURES = [
+  "./op_oshino.jpg",
+  "./cover_op2Oshino.jpg",
+  "./cover_op3Oshino.webp",
+  "./cover_op1ChainsawMan.jpg",
+  "./cover_op1reze.jpg",
+  "./cover_op1demon.jpg",
+  "./cover_op2demon.jpg",
+  "./cover_op3demon.jpg",
+  "./cover_op4demon.jpg",
+  "./cover_op5demon.jpg",
 ];
 
 const urlAccueil = new URL("./index.html", self.registration.scope).href;
@@ -84,19 +99,25 @@ self.addEventListener("message", (event) => {
 // Prépare chaque ressource indépendamment : une absence n'empêche pas l'installation.
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
-    const fichiers = [...new Set(FICHIERS)];
+    const fichiers = [
+      ...[...new Set(FICHIERS)].map((path) => ({ path, cache: CACHE })),
+      ...[...new Set(COUVERTURES)].map((path) => ({ path, cache: CACHE_IMAGES })),
+    ];
     const total = fichiers.length;
     let termines = 0;
     let echecs = 0;
     await envoyerAuxPages({ type: "cache-progression", termines, total });
-    const cache = await caches.open(CACHE);
+    const cachesParNom = new Map([
+      [CACHE, await caches.open(CACHE)],
+      [CACHE_IMAGES, await caches.open(CACHE_IMAGES)],
+    ]);
     for (const fichier of fichiers) {
       try {
-        const url = new URL(fichier, self.registration.scope);
-        await cache.add(new Request(url, { cache: "reload" }));
+        const url = new URL(fichier.path, self.registration.scope);
+        await cachesParNom.get(fichier.cache).add(new Request(url, { cache: "reload" }));
       } catch (erreur) {
         echecs++;
-        console.warn("Fichier du shell non précaché :", fichier, erreur);
+        console.warn("Fichier non précaché :", fichier.path, erreur);
       } finally {
         termines++;
         await envoyerAuxPages({ type: "cache-progression", termines, total });
@@ -131,7 +152,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(requete.url);
   // Les requêtes Range des lecteurs audio restent gérées directement par le navigateur/serveur.
-  if (requete.headers.has("range") || requete.destination === "audio" || requete.destination === "video" || /\.(?:mp3|mp4|m4v|webm|ogg)(?:$|[?#])/i.test(url.href)) return;
+  if (requete.headers.has("range") || requete.destination === "audio" || /\.mp3(?:$|[?#])/i.test(url.href)) return;
+  // Les lecteurs vidéo gardent la gestion du média et des requêtes de plage côté navigateur/serveur.
+  if (/\.(?:mp4|webm)(?:$|[?#])/i.test(url.href)) return;
 
   if (estImage(requete, url)) {
     event.respondWith((async () => {

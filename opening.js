@@ -61,7 +61,7 @@
 
   const racine = document.createElement("div"); racine.className = "opening-player"; racine.hidden = true;
   racine.setAttribute("role", "dialog"); racine.setAttribute("aria-modal", "true"); racine.setAttribute("aria-label", "Lecteur vidéo des openings");
-  racine.innerHTML = `<div class="opening-backdrop"></div><div class="opening-player-inner"><header class="opening-player-header"><div class="opening-player-titles"><h2 data-title></h2><p data-meta></p></div><button class="opening-close" type="button" aria-label="Fermer le lecteur">${icone("close")}</button></header><div class="opening-screen"><video class="opening-video" playsinline preload="metadata"></video><span class="opening-spinner" aria-hidden="true"></span><div class="opening-error" hidden role="alert">Impossible de lire cette vidéo. Vérifie le chemin du fichier, son format et sa disponibilité.</div></div><div class="opening-player-controls"><div class="opening-timeline" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="opening-buffered"></span><span class="opening-progress"></span><span class="opening-knob"></span></div><div class="opening-control-row"><button type="button" class="opening-control" data-action="play" aria-label="Lire">${icone("play")}</button><button type="button" class="opening-control" data-action="prev" aria-label="Opening précédent">${icone("prev")}</button><button type="button" class="opening-control" data-action="next" aria-label="Opening suivant" title="Opening suivant">${icone("next")}</button><button type="button" class="opening-control" data-action="loop" aria-label="Répéter cet opening : désactivé" aria-pressed="false" title="Répéter cet opening (L)">${icone("loop")}</button><button type="button" class="opening-control" data-action="autonext" aria-label="Lecture auto : désactivée" aria-pressed="false" title="Lecture auto : désactivée">${icone("auto")}</button><span class="opening-time"><span data-current>0:00</span> / <span data-duration>0:00</span></span><span class="opening-volume"><button type="button" class="opening-control" data-action="mute" aria-label="Couper le son">${icone("volume")}</button><input type="range" min="0" max="1" step="0.01" aria-label="Volume"></span><span class="opening-control-spacer"></span><button type="button" class="opening-control" data-action="fullscreen" aria-label="Plein écran">${icone("full")}</button></div></div></div>`;
+  racine.innerHTML = `<div class="opening-backdrop"></div><div class="opening-player-inner"><header class="opening-player-header"><div class="opening-player-titles"><h2 data-title></h2><p data-meta></p></div><button class="opening-close" type="button" aria-label="Fermer le lecteur">${icone("close")}</button></header><div class="opening-screen"><video class="opening-video" playsinline preload="metadata"></video><span class="opening-spinner" aria-hidden="true"></span><div class="opening-error" hidden role="alert">Impossible de lire cette vidéo. Vérifie le chemin du fichier, son format et sa disponibilité.</div></div><div class="opening-player-controls"><div class="opening-timeline" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="opening-buffered"></span><span class="opening-progress"></span><span class="opening-knob"></span></div><div class="opening-control-row"><button type="button" class="opening-control" data-action="play" aria-label="Lire">${icone("play")}</button><button type="button" class="opening-control" data-action="prev" aria-label="Opening précédent">${icone("prev")}</button><button type="button" class="opening-control" data-action="next" aria-label="Opening suivant" title="Opening suivant">${icone("next")}</button><button type="button" class="opening-control" data-action="loop" aria-label="Répéter cet opening : désactivé" aria-pressed="false" title="Répéter cet opening (L)">${icone("loop")}</button><button type="button" class="opening-control" data-action="autonext" aria-label="Lecture auto : désactivée" aria-pressed="false" title="Lecture auto : désactivée">${icone("auto")}</button><span class="opening-time"><span data-current>0:00</span> / <span data-duration>0:00</span></span><span class="opening-volume"><button type="button" class="opening-control" data-action="mute" aria-label="Couper le son">${icone("volume")}</button><input type="range" min="0" max="1" step="0.01" aria-label="Volume"></span><span class="opening-control-spacer"></span><button type="button" class="opening-control" data-action="fullscreen" aria-label="Plein écran">${icone("full")}</button><button type="button" class="opening-control opening-ambiance-control opening-quality-control" data-action="ambiance" aria-label="Ambiance : désactivée" aria-pressed="false" title="Ambiance : désactivée">Ambiance</button></div></div></div>`;
   document.body.append(racine);
   const video = racine.querySelector("video"), spinner = racine.querySelector(".opening-spinner"), erreur = racine.querySelector(".opening-error");
   const progress = racine.querySelector(".opening-progress"), buffered = racine.querySelector(".opening-buffered"), knob = racine.querySelector(".opening-knob");
@@ -70,15 +70,18 @@
   const cleVolume = "animenote-opening-volume";
   const cleBoucle = "animenote-opening-loop-v1";
   const cleAuto = "animenote-opening-autonext-v2";
+  const cleAmbiance = "animenote-opening-ambiance-v1";
   const boutonBoucle = racine.querySelector('[data-action="loop"]');
   const boutonAuto = racine.querySelector('[data-action="autonext"]');
+  const boutonAmbiance = racine.querySelector('[data-action="ambiance"]');
+  const ecran = racine.querySelector(".opening-screen");
   let position = 0, minuteurIdle = 0, focusAvant = null, enDrag = false, finAtteinte = false;
-  let echantillonnageRAF = 0, dernierEchantillon = 0, echantillonnageBloque = false;
-  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 32; toileAmbiante.height = 18;
+  let echantillonnageRAF = 0, echantillonnageBloque = false;
+  const toileAmbiante = document.createElement("canvas"); toileAmbiante.width = 16; toileAmbiante.height = 9;
   let contexteAmbiant = null;
   try { contexteAmbiant = toileAmbiante.getContext("2d", { willReadFrequently: true }); } catch {}
-  let boucleActive = false, autoSuivant = false;
-  try { boucleActive = localStorage.getItem(cleBoucle) === "true"; autoSuivant = localStorage.getItem(cleAuto) === "true"; } catch {}
+  let boucleActive = false, autoSuivant = false, ambianceActive = false;
+  try { boucleActive = localStorage.getItem(cleBoucle) === "true"; autoSuivant = localStorage.getItem(cleAuto) === "true"; ambianceActive = localStorage.getItem(cleAmbiance) === "true"; } catch {}
   video.loop = boucleActive;
   function majOptions() {
     boutonBoucle.classList.toggle("is-active", boucleActive); boutonBoucle.setAttribute("aria-pressed", String(boucleActive));
@@ -87,33 +90,90 @@
     boutonAuto.classList.toggle("is-active", autoSuivant); boutonAuto.setAttribute("aria-pressed", String(autoSuivant));
     boutonAuto.setAttribute("aria-label", `Lecture auto : ${autoSuivant ? "activée" : "désactivée"}`);
     boutonAuto.title = `Lecture auto : ${autoSuivant ? "activée" : "désactivée"}`;
+    boutonAmbiance.classList.toggle("is-active", ambianceActive);
+    boutonAmbiance.setAttribute("aria-pressed", String(ambianceActive));
+    boutonAmbiance.setAttribute("aria-label", `Ambiance : ${ambianceActive ? "activée" : "désactivée"}`);
+    boutonAmbiance.title = `Ambiance : ${ambianceActive ? "activée" : "désactivée"}`;
   }
   majOptions();
+  const bordsAmbiants = ["top", "right", "bottom", "left"];
+  const couleurParDefaut = [255, 43, 214];
+  const couleursActuelles = Object.fromEntries(bordsAmbiants.map((bord) => [bord, [...couleurParDefaut]]));
+  let luminanceActuelle = 0.35, dernierEchantillon = 0;
+  const appareilEco = (Number(navigator.hardwareConcurrency) > 0 && Number(navigator.hardwareConcurrency) <= 4) ||
+    (Number(navigator.deviceMemory) > 0 && Number(navigator.deviceMemory) <= 2);
+  if (appareilEco) { toileAmbiante.width = 8; toileAmbiante.height = 4; try { contexteAmbiant = toileAmbiante.getContext("2d", { willReadFrequently: true }); } catch {} }
+  function rgbDepuisCSS(couleur) {
+    const rgb = couleur.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    const hex = couleur.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (rgb) return [1, 2, 3].map((i) => Math.max(0, Math.min(255, Number(rgb[i]))));
+    if (hex) { let h = hex[1]; if (h.length === 3) h = [...h].map((c) => c + c).join(""); return [0,2,4].map((i) => parseInt(h.slice(i,i+2),16)); }
+    return [...couleurParDefaut];
+  }
   function couleurTheme() {
     let couleur = "rgb(255, 43, 214)";
     try { couleur = getComputedStyle(document.documentElement).getPropertyValue("--f").trim() || couleur; } catch {}
-    ["--glow-top", "--glow-right", "--glow-bottom", "--glow-left"].forEach((nom) => racine.style.setProperty(nom, couleur));
+    const rgb = rgbDepuisCSS(couleur);
+    bordsAmbiants.forEach((bord) => { couleursActuelles[bord] = [...rgb]; racine.style.setProperty(`--glow-${bord}`, `rgb(${rgb.join(",")})`); });
+    racine.style.setProperty("--glow-edge", `rgb(${rgb.join(",")})`);
+    racine.style.setProperty("--ambience-opacity", ambianceActive ? "38%" : "0%");
+    racine.classList.toggle("is-ambiance", ambianceActive);
+    racine.style.setProperty("--ambience-blur", ambianceActive ? "18px" : "0px");
   }
   function arreterAmbiance() { if (echantillonnageRAF) cancelAnimationFrame(echantillonnageRAF); echantillonnageRAF = 0; }
-  function moyenneBord(image, points) {
-    let r = 0, g = 0, b = 0;
-    points.forEach(([x, y]) => { const i = (y * image.width + x) * 4; r += image.data[i]; g += image.data[i+1]; b += image.data[i+2]; });
-    return `rgb(${Math.round(r / points.length)}, ${Math.round(g / points.length)}, ${Math.round(b / points.length)})`;
+  function moyenneImage(image) {
+    let r=0,g=0,b=0,n=0;
+    for(let i=0;i<image.data.length;i+=4){r+=image.data[i];g+=image.data[i+1];b+=image.data[i+2];n++;}
+    return [r/n,g/n,b/n];
+  }
+  function moyenneBord(image, bord) {
+    let r=0,g=0,b=0,n=0; const w=image.width,h=image.height;
+    if (bord === "top" || bord === "bottom") { const y = bord === "top" ? 0 : h-1; for(let x=0;x<w;x++){const i=(y*w+x)*4;r+=image.data[i];g+=image.data[i+1];b+=image.data[i+2];n++;} }
+    else { const x = bord === "left" ? 0 : w-1; for(let y=0;y<h;y++){const i=(y*w+x)*4;r+=image.data[i];g+=image.data[i+1];b+=image.data[i+2];n++;} }
+    return [r/n,g/n,b/n];
+  }
+  function luminance(rgb) { return (0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2]) / 255; }
+  function haloDepuisLuminance(l) {
+    const clamped = Math.max(0, Math.min(1, l));
+    return { spread: Math.round(10 + clamped*30), opacity: +(0.30 + clamped*0.48).toFixed(3), blur: Math.round(12 + clamped*32) };
   }
   function echantillonnerAmbiance(now) {
     echantillonnageRAF = 0;
-    if (racine.hidden || document.hidden || video.paused || echantillonnageBloque) return;
-    if (now - dernierEchantillon >= 115) {
-      dernierEchantillon = now;
+    if (racine.hidden || document.hidden || video.paused || !ambianceActive || echantillonnageBloque) return;
+    if (now - dernierEchantillon >= (appareilEco ? 500 : 115)) {
+      const elapsed = dernierEchantillon ? Math.max(0, now - dernierEchantillon) : 115;
       try {
         if (!contexteAmbiant || !video.videoWidth || !video.videoHeight) throw new Error("Image vidéo indisponible");
         contexteAmbiant.drawImage(video, 0, 0, toileAmbiante.width, toileAmbiante.height);
         const image = contexteAmbiant.getImageData(0, 0, toileAmbiante.width, toileAmbiante.height);
-        const w = image.width, h = image.height;
-        racine.style.setProperty("--glow-top", moyenneBord(image, Array.from({length:w}, (_,x)=>[x,0])));
-        racine.style.setProperty("--glow-right", moyenneBord(image, Array.from({length:h}, (_,y)=>[w-1,y])));
-        racine.style.setProperty("--glow-bottom", moyenneBord(image, Array.from({length:w}, (_,x)=>[x,h-1])));
-        racine.style.setProperty("--glow-left", moyenneBord(image, Array.from({length:h}, (_,y)=>[0,y])));
+        const moyenne = appareilEco ? moyenneImage(image) : null;
+        const cibles = appareilEco ? Object.fromEntries(bordsAmbiants.map((bord)=>[bord,moyenne])) : Object.fromEntries(bordsAmbiants.map((bord)=>[bord,moyenneBord(image,bord)]));
+        const sceneMoyenne = moyenne || bordsAmbiants.reduce((sum,bord)=>sum.map((v,i)=>v+cibles[bord][i]/4),[0,0,0]);
+        const alpha = 1 - Math.exp(-elapsed / 500);
+        bordsAmbiants.forEach((bord) => {
+          for(let i=0;i<3;i++) couleursActuelles[bord][i] += (cibles[bord][i]-couleursActuelles[bord][i])*alpha;
+          racine.style.setProperty(`--glow-${bord}`, `rgb(${couleursActuelles[bord].map(Math.round).join(",")})`);
+        });
+        // En scènes très sombres, réinjecte un peu de couleur du thème pour garder un halo perceptible.
+        bordsAmbiants.forEach((bord) => {
+          const c = couleursActuelles[bord], lum = luminance(c);
+          if (lum < 0.24) {
+            const theme = couleurParDefaut;
+            const force = (0.24 - lum) / 0.24 * 0.62;
+            const vif = c.map((canal,i)=>Math.max(0, Math.min(255, canal*(1-force)+theme[i]*force)));
+            racine.style.setProperty(`--glow-${bord}`, `rgb(${vif.map(Math.round).join(",")})`);
+          }
+        });
+        const bordMoyen = bordsAmbiants.reduce((sum,bord)=>sum.map((v,i)=>v+couleursActuelles[bord][i]/4),[0,0,0]);
+        const luminanceBord = luminance(bordMoyen);
+        const teinteHalo = luminanceBord < 0.24 ? bordMoyen.map((canal,i)=>canal*(1-((0.24-luminanceBord)/0.24*0.62))+couleurParDefaut[i]*((0.24-luminanceBord)/0.24*0.62)) : bordMoyen;
+        racine.style.setProperty("--glow-edge", `rgb(${teinteHalo.map(Math.round).join(",")})`);
+        const cibleLum = luminance(sceneMoyenne); luminanceActuelle += (cibleLum-luminanceActuelle)*alpha;
+        const halo = haloDepuisLuminance(luminanceActuelle);
+        racine.style.setProperty("--ambience-opacity", `${halo.opacity * 100}%`);
+        racine.style.setProperty("--ambience-spread", `${halo.spread}px`);
+        racine.style.setProperty("--ambience-blur", `${halo.blur}px`);
+        dernierEchantillon = now;
       } catch {
         echantillonnageBloque = true; arreterAmbiance(); couleurTheme(); return;
       }
@@ -121,7 +181,39 @@
     echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance);
   }
   function mouvementReduit() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } }
-  function lancerAmbiance() { if (mouvementReduit()) { arreterAmbiance(); couleurTheme(); return; } if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
+  function lancerAmbiance() { if (mouvementReduit() || !ambianceActive || estEnPleinEcran()) { arreterAmbiance(); return; } if (!echantillonnageBloque && !echantillonnageRAF && !racine.hidden && !document.hidden && !video.paused) echantillonnageRAF = requestAnimationFrame(echantillonnerAmbiance); }
+  function calculerTailleVideo(largeur, hauteur, marge=16) {
+    const w = Math.max(0, largeur - marge*2), h = Math.max(0, hauteur - marge*2);
+    const ratio = 16/9; const width = Math.min(w, h*ratio); return { width: Math.floor(width), height: Math.floor(width/ratio) };
+  }
+  function ajusterVideo() {
+    if (racine.hidden || (!ambianceActive && !estEnPleinEcran())) { nettoyerTailleVideo(); return; }
+    const viewport = window.visualViewport;
+    let largeur = ecran.clientWidth, hauteur = ecran.clientHeight;
+    if (estEnPleinEcran() && viewport) {
+      const entete = racine.querySelector(".opening-player-header").getBoundingClientRect().height;
+      const commandes = racine.querySelector(".opening-player-controls").getBoundingClientRect().height;
+      largeur = Math.min(largeur || viewport.width, viewport.width);
+      hauteur = Math.min(hauteur || viewport.height, Math.max(0, viewport.height - entete - commandes - 48));
+    }
+    if (!largeur || !hauteur) return;
+    const taille = calculerTailleVideo(largeur, hauteur, estEnPleinEcran() ? 12 : 16);
+    video.style.width = `${taille.width}px`; video.style.height = `${taille.height}px`;
+    video.style.maxWidth = "100%"; video.style.maxHeight = "100%";
+  }
+  function nettoyerTailleVideo() { video.style.removeProperty("width"); video.style.removeProperty("height"); video.style.removeProperty("max-width"); video.style.removeProperty("max-height"); }
+  function installerMesuresPleinEcran() {
+    window.addEventListener("resize", ajusterVideo); window.addEventListener("orientationchange", ajusterVideo);
+    document.addEventListener("fullscreenchange", ajusterVideo); document.addEventListener("webkitfullscreenchange", ajusterVideo);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", ajusterVideo);
+  }
+  function retirerMesuresPleinEcran() {
+    if (ambianceActive && !racine.hidden) { nettoyerTailleVideo(); requestAnimationFrame(ajusterVideo); return; }
+    window.removeEventListener("resize", ajusterVideo); window.removeEventListener("orientationchange", ajusterVideo);
+    document.removeEventListener("fullscreenchange", ajusterVideo); document.removeEventListener("webkitfullscreenchange", ajusterVideo);
+    if (window.visualViewport) window.visualViewport.removeEventListener("resize", ajusterVideo);
+    nettoyerTailleVideo();
+  }
   let volumeSauve = 0.8;
   try { const stocke = Number(localStorage.getItem(cleVolume)); if (Number.isFinite(stocke) && stocke >= 0 && stocke <= 1) volumeSauve = stocke; } catch {}
   range.value = String(volumeSauve); video.volume = volumeSauve;
@@ -136,11 +228,58 @@
   }
   function majLecture() { btnPlay.innerHTML = icone(video.paused ? "play" : "pause"); btnPlay.setAttribute("aria-label", finAtteinte ? "Rejouer cet opening" : (video.paused ? "Lire" : "Mettre en pause")); btnPlay.title = finAtteinte ? "Rejouer cet opening" : (video.paused ? "Lire" : "Mettre en pause"); }
   function majVolume() { const muet = video.muted || video.volume === 0; const bouton = racine.querySelector('[data-action="mute"]'); bouton.innerHTML = icone(muet ? "mute" : "volume"); bouton.setAttribute("aria-label", muet ? "Réactiver le son" : "Couper le son"); range.value = String(video.volume); }
-  function fermer() {
-    if (racine.hidden) return;
-    arreterAmbiance(); video.pause(); video.removeAttribute("src"); video.load(); racine.classList.remove("is-open", "is-idle", "is-ended"); racine.hidden = true;
-    document.body.classList.remove("lock"); clearTimeout(minuteurIdle); spinner.hidden = true; erreur.hidden = true;
-    if (focusAvant && document.contains(focusAvant)) focusAvant.focus();
+  let stylesCorpsAvantOuverture = null;
+  let etaitEnPleinEcran = false;
+  let orientationVerrouillee = false;
+  function estEnPip() {
+    return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  }
+  function estEnPleinEcran() {
+    return document.fullscreenElement === racine || document.webkitFullscreenElement === racine ||
+      document.fullscreenElement === video || document.webkitFullscreenElement === video ||
+      video.webkitDisplayingFullscreen === true;
+  }
+  function deverrouillerOrientation() {
+    if (!orientationVerrouillee) return;
+    orientationVerrouillee = false;
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch {}
+  }
+  function restaurerEtatPage() {
+    document.body.classList.remove("lock");
+    if (stylesCorpsAvantOuverture) {
+      document.body.style.overflow = stylesCorpsAvantOuverture.overflow;
+      document.body.style.pointerEvents = stylesCorpsAvantOuverture.pointerEvents;
+      stylesCorpsAvantOuverture = null;
+    }
+    racine.classList.remove("is-fullscreen");
+    retirerMesuresPleinEcran();
+    deverrouillerOrientation();
+  }
+  function synchroniserPleinEcran() {
+    const actif = estEnPleinEcran();
+    racine.classList.toggle("is-fullscreen", actif);
+    if (actif) { installerMesuresPleinEcran(); requestAnimationFrame(ajusterVideo); arreterAmbiance(); } else { retirerMesuresPleinEcran(); if (ambianceActive) { requestAnimationFrame(ajusterVideo); lancerAmbiance(); } }
+    // Quitter le plein écran ne doit pas fermer le lecteur ni laisser la page verrouillée.
+    etaitEnPleinEcran = actif;
+    if (!actif) { deverrouillerOrientation(); restaurerEtatPage(); }
+  }
+  function quitterPleinEcran() {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (video.webkitDisplayingFullscreen && video.webkitExitFullscreen) video.webkitExitFullscreen();
+    } catch {}
+  }
+  function fermer(force = false) {
+    if (!force && estEnPip()) { arreterAmbiance(); return false; }
+    const etaitOuvert = !racine.hidden;
+    quitterPleinEcran();
+    arreterAmbiance(); video.pause(); video.removeAttribute("src"); video.load();
+    racine.classList.remove("is-open", "is-idle", "is-ended", "is-fullscreen"); racine.hidden = true;
+    clearTimeout(minuteurIdle); spinner.hidden = true; erreur.hidden = true;
+    restaurerEtatPage(); etaitEnPleinEcran = false;
+    if (etaitOuvert && focusAvant && document.contains(focusAvant)) focusAvant.focus();
+    return true;
   }
   function ouvrir(index) {
     if (!liste.length) return;
@@ -148,7 +287,9 @@
     const item = liste[position]; racine.querySelector("[data-title]").textContent = item.title || "Opening";
     racine.querySelector("[data-meta]").textContent = `${item.anime} · ${item.number || "Opening"} · ${item.artist || "Artiste non renseigné"}`;
     racine.querySelector(".opening-backdrop").style.backgroundImage = item.cover ? `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` : "none";
-    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; dernierEchantillon = 0; couleurTheme(); document.body.classList.add("lock");
+    erreur.hidden = true; spinner.hidden = false; racine.hidden = false; racine.classList.remove("is-ended"); finAtteinte = false; echantillonnageBloque = false; dernierEchantillon = 0; arreterAmbiance(); couleurTheme(); if (ambianceActive) requestAnimationFrame(ajusterVideo);
+    if (!stylesCorpsAvantOuverture) stylesCorpsAvantOuverture = { overflow: document.body.style.overflow, pointerEvents: document.body.style.pointerEvents };
+    document.body.classList.add("lock"); document.body.style.overflow = "hidden";
     video.pause(); video.loop = boucleActive; video.src = String(item.video); video.load(); video.volume = Number(range.value); video.muted = video.volume === 0;
     racine.querySelector(".opening-close").focus(); majLecture(); majVolume();
     requestAnimationFrame(() => racine.classList.add("is-open")); jouer(); montrerControles();
@@ -163,9 +304,40 @@
   racine.querySelector('[data-action="play"]').addEventListener("click", () => { if (finAtteinte) { video.currentTime = 0; finAtteinte = false; racine.classList.remove("is-ended"); jouer(); } else video.paused ? jouer() : video.pause(); });
   boutonBoucle.addEventListener("click", () => { boucleActive = !boucleActive; video.loop = boucleActive; try { localStorage.setItem(cleBoucle, String(boucleActive)); } catch {} majOptions(); });
   boutonAuto.addEventListener("click", () => { autoSuivant = !autoSuivant; try { localStorage.setItem(cleAuto, String(autoSuivant)); } catch {} majOptions(); });
+  boutonAmbiance.addEventListener("click", () => { ambianceActive = !ambianceActive; try { localStorage.setItem(cleAmbiance, String(ambianceActive)); } catch {} echantillonnageBloque = false; arreterAmbiance(); majOptions(); if (ambianceActive) { installerMesuresPleinEcran(); ajusterVideo(); couleurTheme(); lancerAmbiance(); } else { retirerMesuresPleinEcran(); nettoyerTailleVideo(); couleurTheme(); } });
   racine.querySelector('[data-action="prev"]').addEventListener("click", () => ouvrir(position - 1));
   racine.querySelector('[data-action="next"]').addEventListener("click", () => ouvrir(position + 1));
-  racine.querySelector('[data-action="fullscreen"]').addEventListener("click", async () => { try { if (!document.fullscreenElement) await (racine.requestFullscreen ? racine.requestFullscreen() : video.requestFullscreen()); else await document.exitFullscreen(); } catch {} });
+  const boutonPleinEcran = racine.querySelector('[data-action="fullscreen"]');
+  // Keep the control available even on mobile browsers without the standard API.
+  boutonPleinEcran.hidden = false;
+  boutonPleinEcran.disabled = false;
+  boutonPleinEcran.addEventListener('click', async () => {
+    if (estEnPleinEcran()) { quitterPleinEcran(); return; }
+    const demandes = [
+      [racine, "requestFullscreen"], [video, "requestFullscreen"],
+      [racine, "webkitRequestFullscreen"], [video, "webkitRequestFullscreen"],
+      [video, "webkitEnterFullscreen"]
+    ];
+    let lance = false;
+    for (const [cible, methode] of demandes) {
+      if (typeof cible[methode] !== "function") continue;
+      try {
+        // Prefixed WebKit/iOS methods commonly return undefined despite succeeding.
+        const resultat = cible[methode]();
+        if (resultat && typeof resultat.then === "function") await resultat;
+        lance = true; break;
+      } catch {}
+    }
+    if (lance) {
+      etaitEnPleinEcran = true;
+      racine.classList.add("is-fullscreen");
+      try { if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock("landscape"); orientationVerrouillee = true; } } catch { orientationVerrouillee = false; }
+    }
+  });
+  document.addEventListener("fullscreenchange", synchroniserPleinEcran);
+  document.addEventListener("webkitfullscreenchange", synchroniserPleinEcran);
+  video.addEventListener("webkitbeginfullscreen", () => { etaitEnPleinEcran = true; racine.classList.add("is-fullscreen"); installerMesuresPleinEcran(); requestAnimationFrame(ajusterVideo); arreterAmbiance(); });
+  video.addEventListener("webkitendfullscreen", () => { racine.classList.remove("is-fullscreen"); etaitEnPleinEcran = false; retirerMesuresPleinEcran(); restaurerEtatPage(); if (ambianceActive) lancerAmbiance(); });
   racine.querySelector('[data-action="mute"]').addEventListener("click", () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = Number(range.value) || volumeSauve; majVolume(); });
   range.addEventListener("input", () => { video.volume = Number(range.value); video.muted = video.volume === 0; try { localStorage.setItem(cleVolume, String(video.volume)); } catch {} majVolume(); });
   timeline.addEventListener("pointerdown", (e) => { enDrag = true; timeline.setPointerCapture(e.pointerId); chercherDepuis(e); });
@@ -186,6 +358,20 @@
   });
   video.addEventListener("error", () => { spinner.hidden = true; erreur.hidden = false; });
   video.addEventListener("volumechange", majVolume);
+  video.addEventListener("enterpictureinpicture", arreterAmbiance);
+  video.addEventListener("leavepictureinpicture", () => { if (!document.hidden) lancerAmbiance(); });
+  video.addEventListener("webkitpresentationmodechanged", () => {
+    if (estEnPip()) arreterAmbiance(); else if (!document.hidden) lancerAmbiance();
+  });
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", () => jouer());
+      navigator.mediaSession.setActionHandler("pause", () => video.pause());
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => { video.currentTime = Math.max(0, video.currentTime - (details.seekOffset || 10)); });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + (details.seekOffset || 10)); });
+      navigator.mediaSession.setActionHandler("seekto", (details) => { if (Number.isFinite(details.seekTime)) video.currentTime = details.seekTime; });
+    } catch {}
+  }
   document.addEventListener("keydown", (e) => {
     if (racine.hidden) return;
     if (e.key === "Escape") { e.preventDefault(); fermer(); return; }
@@ -201,8 +387,18 @@
     else return;
     montrerControles();
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) arreterAmbiance(); else lancerAmbiance(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      arreterAmbiance();
+      if (!racine.hidden && !estEnPip()) fermer();
+    } else { synchroniserPleinEcran(); lancerAmbiance(); }
+  });
+  try {
+    const mediaMouvementReduit = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mediaMouvementReduit.addEventListener("change", (e) => { if (e.matches) { arreterAmbiance(); couleurTheme(); } else lancerAmbiance(); });
+  } catch {}
   window.addEventListener("hashchange", () => { if (location.hash !== "#opening") fermer(); });
-  window.addEventListener("pagehide", fermer);
+  window.addEventListener("pagehide", () => { arreterAmbiance(); if (!estEnPip()) fermer(); });
+  window.addEventListener("pageshow", () => { if (!estEnPleinEcran()) restaurerEtatPage(); });
   window.addEventListener("keydown", (e) => { if (!racine.hidden && e.key === "Tab") { const elements = [...racine.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')]; if (!elements.length) return; const premier = elements[0], dernier = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); } else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); } } });
 })();
